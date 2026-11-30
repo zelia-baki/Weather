@@ -1,53 +1,49 @@
 import React from "react";
+import { AlertCircle, Lock } from "lucide-react";
+import { useFormFeedback, fieldBase, fieldTone } from "./formFeedback";
+
+/**
+ * Champ texte / nombre / date des formulaires Digital Trace.
+ * readOnly  : valeur calculée (affichée « Auto », non modifiable)
+ * hint      : aide sous le champ ; hintTone : 'muted' | 'ok' | 'warn'
+ * showError : force l'affichage de l'erreur (sinon : après une tentative de « Next »)
+ */
+const HINT_TONE = { muted: "text-slate-500", ok: "text-emerald-700", warn: "text-amber-700" };
 
 const InputField = ({
-  label,
-  name,
-  type = "text",
-  value,
-  onChange,
-  required,
-  readOnly = false,
-  placeholder,
-  showError = false,  // ← nouvelle prop pour feedback
+  label, name, type = "text", value, onChange, required, readOnly = false,
+  placeholder, showError = false, hint, hintTone = "muted",
 }) => {
-  const isEmpty    = required && !readOnly && !value;
-  const showBorder = showError && isEmpty;
+  const { showErrors } = useFormFeedback();
+  const invalid = (showError || showErrors) && required && !readOnly && !value;
+  const describedBy = invalid ? `${name}-error` : hint ? `${name}-hint` : undefined;
 
   return (
-    <div className="mb-4">
-      <label
-        className={`text-sm font-semibold mb-1.5 block ${
-          readOnly ? "text-gray-400" : "text-teal-700"
-        }`}
-        htmlFor={name}
-      >
+    <div>
+      <label htmlFor={name} className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-slate-800">
         {label}
-        {required && !readOnly && (
-          <span className="text-red-400 ml-0.5">*</span>
+        {required && !readOnly && <span aria-hidden="true" className="text-red-600">*</span>}
+        {required && !readOnly && <span className="sr-only">(required)</span>}
+        {readOnly && (
+          <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+            <Lock aria-hidden="true" size={10} /> Auto
+          </span>
         )}
       </label>
       <input
-        type={type}
-        id={name}
-        name={name}
-        value={value}
-        onChange={onChange}
-        required={required && !readOnly}
-        readOnly={readOnly}
-        placeholder={placeholder}
-        className={`border-2 p-3 w-full rounded-lg text-sm text-gray-800
-          focus:outline-none focus:ring-2 focus:ring-teal-400 transition-colors
-          ${readOnly
-            ? "bg-gray-50 border-gray-200 cursor-not-allowed text-gray-500 italic"
-            : showBorder
-            ? "border-red-300 bg-red-50"
-            : "border-gray-200 bg-white hover:border-teal-300"
-          }`}
+        type={type} id={name} name={name} value={value} onChange={onChange}
+        required={required && !readOnly} readOnly={readOnly} placeholder={placeholder}
+        aria-invalid={invalid || undefined} aria-describedby={describedBy}
+        inputMode={type === "number" ? "decimal" : undefined}
+        className={`${fieldBase} ${fieldTone({ readOnly, invalid })} ${type === "number" ? "tabular-nums" : ""}`}
       />
-      {showError && isEmpty && (
-        <p className="text-red-400 text-xs mt-1">This field is required</p>
-      )}
+      {invalid ? (
+        <p id={`${name}-error`} className="mt-1.5 flex items-center gap-1 text-xs font-medium text-red-700">
+          <AlertCircle aria-hidden="true" size={13} /> {label} is required.
+        </p>
+      ) : hint ? (
+        <p id={`${name}-hint`} className={`mt-1.5 text-xs ${HINT_TONE[hintTone] || HINT_TONE.muted}`}>{hint}</p>
+      ) : null}
     </div>
   );
 };

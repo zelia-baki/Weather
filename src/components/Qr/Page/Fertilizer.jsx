@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import axiosInstance from "../../../axiosInstance";
-import StepIndicator  from "../Component/StepIndicator";
+import StampWorkspace, { StampFormCard } from "../Component/StampWorkspace";
+import { AlertTriangle } from "lucide-react";
 import FormNavigation from "../Component/FormNavigation";
 import FormStep       from "../Component/FormStep";
 import ReceiptPreview from "../Component/ReceiptPreview";
@@ -179,26 +180,26 @@ const FertilizerQrPage = () => {
   };
 
   return (
-    // ✅ light-panel on root → fixes all text/label visibility inside
-    <div className="bg-gradient-to-br from-teal-50 via-white to-blue-50 min-h-screen py-8 light-panel">
-      <div className="container mx-auto px-4">
-        <h1 className="text-4xl font-bold mb-8 text-center text-teal-700">
-          Generate Digital Codes for Fertilizer Application
-        </h1>
-
-        <StepIndicator currentStep={currentStep} totalSteps={formSteps.length} stepNames={fertilizerStepNames}/>
-
-        <div className="flex gap-8 max-w-7xl mx-auto">
-          <div className="w-1/2">
-            <div className="bg-white p-8 rounded-xl shadow-lg">
-              <h2 className="text-2xl font-semibold mb-6 text-teal-700">
-                {formSteps[currentStep]?.title}
-              </h2>
+    <StampWorkspace type="fertilizer" title="Fertilizer stamps" stepNames={fertilizerStepNames}
+      currentStep={currentStep} onStep={setCurrentStep} hasReceipt={!!qrData}
+      preview={
+        <ReceiptPreview
+          qrData={qrData}
+          onDownloadPDF={handleDownloadPDF}
+          isDownloading={isDownloading}
+          downloadError={downloadError}
+          traceHashes={traceHashes}
+          formData={formData}
+          farmBlocks={farmBlocks}
+          districts={districts}
+          formType="fertilizer"
+        />
+      }>
+      <StampFormCard eyebrow={`Step ${currentStep + 1} of ${formSteps.length}`} title={formSteps[currentStep]?.title}>
 
               {weightMissing && (
-                <div className="flex items-start gap-3 bg-amber-50 border border-amber-300
-                                text-amber-800 rounded-xl px-4 py-3 mb-5 text-sm">
-                  <span className="text-lg mt-0.5">⚠️</span>
+                <div role="alert" className="mb-5 flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                  <AlertTriangle aria-hidden="true" size={18} className="mt-0.5 shrink-0 text-amber-600" />
                   <div>
                     <p className="font-semibold">Farm quantities not filled</p>
                     <p className="text-xs mt-0.5 text-amber-700">
@@ -206,7 +207,7 @@ const FertilizerQrPage = () => {
                       <strong> Quantity applied (kg)</strong> for each farm.
                     </p>
                     <button type="button" onClick={() => setCurrentStep(0)}
-                      className="mt-2 text-xs font-semibold text-amber-800 underline hover:no-underline">
+                      className="mt-2 inline-flex min-h-[32px] items-center text-sm font-semibold text-amber-900 underline underline-offset-2 hover:no-underline">
                       ← Go back to Farms step
                     </button>
                   </div>
@@ -237,26 +238,8 @@ const FertilizerQrPage = () => {
                 onSubmit={handleSubmit}
                 isStepValid={isStepValid()}
               />
-            </div>
-          </div>
-
-          <div className="w-1/2">
-            <div className="sticky top-8">
-              <ReceiptPreview
-                qrData={qrData}
-                onDownloadPDF={handleDownloadPDF}
-                isDownloading={isDownloading}
-                downloadError={downloadError}
-                traceHashes={traceHashes}
-                formData={formData}
-                farmBlocks={farmBlocks}
-                formType="fertilizer"
-              />
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+      </StampFormCard>
+    </StampWorkspace>
   );
 };
 

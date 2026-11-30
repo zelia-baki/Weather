@@ -2,6 +2,8 @@ import React, { useRef } from "react";
 import InputField  from "./InputField";
 import SelectField from "./SelectField";
 import FarmSelect  from "../../common/FarmSelect";
+import { Check, Plus, Trash2, AlertCircle } from "lucide-react";
+import { useFormFeedback, fieldBase, fieldTone } from "./formFeedback";
 
 /**
  * FarmBlock
@@ -29,6 +31,7 @@ const FarmBlock = ({
   const autoFilledPhone    = useRef(false);
   const autoFilledDistrict = useRef(false);
 
+  const { showErrors } = useFormFeedback();
   const farmSelected = !!formData[`farm_${index}_id`];
   const hasDistrict  = farmSelected && !!formData[`farm_${index}_district`];
 
@@ -54,38 +57,35 @@ const FarmBlock = ({
     }
   };
 
+  const phoneKey = `farm_${index}_phone`;
+  const phoneHint = !farmSelected ? "Filled in when you choose the farm."
+    : formData[phoneKey] ? "From the farm record — you can change it." : "No phone on record — add one if you have it.";
+  const farmMissing = showErrors && !farmSelected;
+
   return (
-    <div className="border border-gray-200 rounded-lg p-4 mb-6 bg-gray-50">
-      {/* Header */}
-      <div className="flex justify-between items-center mb-4">
-        <h3 className="text-lg font-medium text-teal-700">Farm #{index + 1}</h3>
-        <div className="flex gap-2">
-          {canRemove && (
-            <button
-              type="button"
-              onClick={() => onRemoveFarm(index)}
-              className="text-red-600 hover:text-red-800 text-sm font-medium transition-colors"
-            >
-              Remove
-            </button>
-          )}
-          {isLastBlock && (
-            <button
-              type="button"
-              onClick={onAddFarm}
-              className="text-teal-600 hover:text-teal-800 text-sm font-medium transition-colors"
-            >
-              + Add Farm
-            </button>
-          )}
-        </div>
+    <section aria-labelledby={`farm-${index}-title`} className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4">
+      <div className="mb-4 flex items-center justify-between gap-2">
+        <h3 id={`farm-${index}-title`} className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+          <span aria-hidden="true" className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
+            farmSelected ? "bg-emerald-600 text-white" : "bg-white text-slate-600 ring-1 ring-slate-300"}`}>
+            {farmSelected ? <Check size={13} /> : index + 1}
+          </span>
+          Farm {index + 1}
+          {farmSelected && <span className="sr-only">(selected)</span>}
+        </h3>
+        {canRemove && (
+          <button type="button" onClick={() => onRemoveFarm(index)} aria-label={`Remove farm ${index + 1}`}
+            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-red-700 transition-colors hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600">
+            <Trash2 aria-hidden="true" size={14} /> Remove
+          </button>
+        )}
       </div>
 
-      <div className="grid grid-cols-1 gap-4">
-        {/* Farm ID — recherche serveur (50 000+ fermes) */}
-        <div className="mb-4">
-          <label htmlFor={`farm_${index}_id`} className="text-sm font-semibold mb-1.5 block text-teal-700">
-            Farm ID<span className="text-red-400 ml-0.5">*</span>
+      <div className="grid grid-cols-1 gap-x-4 gap-y-5 md:grid-cols-2">
+        {/* Ferme — recherche serveur (50 000+ fermes) */}
+        <div className="md:col-span-2">
+          <label htmlFor={`farm_${index}_id`} className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-slate-800">
+            Farm <span aria-hidden="true" className="text-red-600">*</span><span className="sr-only">(required)</span>
           </label>
           <FarmSelect
             id={`farm_${index}_id`}
@@ -93,50 +93,40 @@ const FarmBlock = ({
             value={formData[`farm_${index}_id`] || ""}
             onChange={handleFarmSelect}
             required
-            inputClassName="border-2 border-gray-200 p-3 pr-16 w-full rounded-lg text-sm text-gray-800 bg-white focus:outline-none focus:ring-2 focus:ring-teal-400"
+            inputClassName={`${fieldBase} ${fieldTone({ invalid: farmMissing })} pr-16`}
           />
-        </div>
-
-        {/* Phone — TOUJOURS éditable, jamais readOnly */}
-        <div className="relative">
-          <InputField
-            label="Phone Number"
-            name={`farm_${index}_phone`}
-            value={formData[`farm_${index}_phone`] || ""}
-            onChange={onChange}
-            placeholder={
-              farmSelected
-                ? "Phone number (editable)"
-                : "Auto-filled when farm is selected"
-            }
-          />
-          {farmSelected && formData[`farm_${index}_phone`] && (
-            <span className="absolute right-3 top-9 text-xs text-green-600 bg-green-50
-                             border border-green-200 px-2 py-0.5 rounded-full pointer-events-none">
-              ✓ auto-filled
-            </span>
-          )}
-          {farmSelected && !formData[`farm_${index}_phone`] && (
-            <span className="absolute right-3 top-9 text-xs text-amber-600 bg-amber-50
-                             border border-amber-200 px-2 py-0.5 rounded-full pointer-events-none">
-              ⚠ no phone on record
-            </span>
+          {farmMissing ? (
+            <p className="mt-1.5 flex items-center gap-1 text-xs font-medium text-red-700">
+              <AlertCircle aria-hidden="true" size={13} /> Choose the farm.
+            </p>
+          ) : (
+            <p className="mt-1.5 text-xs text-slate-500">Search by farmer name, farm ID or NIN.</p>
           )}
         </div>
 
-        {/* District — disabled si auto-rempli, actif si manquant */}
+        {/* Téléphone : toujours modifiable */}
+        <InputField
+          label="Phone number"
+          name={phoneKey}
+          type="tel"
+          value={formData[phoneKey] || ""}
+          onChange={onChange}
+          placeholder="e.g. 256 700 000 000"
+          hint={phoneHint}
+          hintTone={farmSelected ? (formData[phoneKey] ? "ok" : "warn") : "muted"}
+        />
+
+        {/* District : verrouillé s'il vient de la ferme, à choisir sinon */}
         <SelectField
           label="District"
           name={`farm_${index}_district`}
           value={formData[`farm_${index}_district`] || ""}
           onChange={onChange}
           options={districts.map((d) => ({ value: d.id, label: d.name }))}
-          disabled={hasDistrict}
-          placeholder={
-            farmSelected && !hasDistrict
-              ? "No district on record — select manually"
-              : "Auto-filled when farm is selected"
-          }
+          disabled={hasDistrict || !farmSelected}
+          placeholder={farmSelected && !hasDistrict ? "Choose the district" : "Filled in from the farm"}
+          hint={farmSelected && !hasDistrict ? "No district on record — choose it." : undefined}
+          hintTone="warn"
         />
 
         {/* Quantité par ferme */}
@@ -153,22 +143,13 @@ const FarmBlock = ({
         )}
       </div>
 
-      {/* Status badges */}
-      {farmSelected && (
-        <div className="mt-3 flex flex-wrap gap-2">
-          <span className="inline-flex items-center px-2 py-1 bg-green-100
-                           text-green-800 rounded-full text-xs">
-            ✓ Farm selected
-          </span>
-          {!hasDistrict && (
-            <span className="inline-flex items-center px-2 py-1 bg-amber-50
-                             text-amber-700 rounded-full text-xs">
-              ⚠ No district — please select manually
-            </span>
-          )}
-        </div>
+      {isLastBlock && (
+        <button type="button" onClick={onAddFarm}
+          className="mt-4 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-white text-sm font-semibold text-emerald-800 transition-colors hover:border-emerald-600 hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600">
+          <Plus aria-hidden="true" size={16} /> Add another farm
+        </button>
       )}
-    </div>
+    </section>
   );
 };
 
