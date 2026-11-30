@@ -2,13 +2,40 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/parrotlogo.svg" />
+    <link id="brand-icon" rel="icon" type="image/svg+xml" href="/parrotlogo.svg" />
     <link
       href="https://api.mapbox.com/mapbox-gl-js/v2.1.1/mapbox-gl.css"
       rel="stylesheet"
     />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Nkusu</title>
+    <meta name="description" content="Nkusu: traceable coffee, cocoa and more, mapped to the plot and documented for EUDR." />
+    <meta property="og:title" content="Nkusu" />
+    <meta property="og:description" content="Traceable coffee, cocoa and more, mapped to the plot and documented for EUDR." />
+    <meta name="theme-color" content="#1f3a2a" />
+    <!--
+      One build serves both sites; the brand follows the domain (see src/brand.js).
+      This runs before anything renders, so 2tume.com never flashes "Nkusu" in the tab.
+      Same rule as brand.js: ?brand=… in the URL, then the choice remembered for the
+      session, then the domain. Link previews (WhatsApp, Google) do not run scripts:
+      nginx rewrites these tags for 2tume.com (see DEPLOY_2TUME.md).
+    -->
+    <script>
+      (function () {
+        var q = new URLSearchParams(location.search).get('brand');
+        var saved = null;
+        try { saved = sessionStorage.getItem('nk_brand_override'); } catch (e) {}
+        var brand = q || saved || (location.hostname.indexOf('2tume') !== -1 ? '2tume' : 'nkusu');
+        if (brand !== '2tume') return;
+        document.title = '2tume';
+        document.getElementById('brand-icon').href = '/2tume-icon.svg';
+        var set = function (sel, attr, val) { var el = document.querySelector(sel); if (el) el.setAttribute(attr, val); };
+        set('meta[name="description"]', 'content', '2tume: a certified commodity exchange. Graded lots in certified warehouses, sold at a fixed price, at auction or over the counter.');
+        set('meta[property="og:title"]', 'content', '2tume');
+        set('meta[property="og:description"]', 'content', 'A certified commodity exchange: graded lots, warehouse receipts, auctions and OTC deals.');
+        set('meta[name="theme-color"]', 'content', '#0b1b2b');
+      })();
+    </script>
     <style>
 			body { margin: 0; }
 		</style>

@@ -1,7 +1,8 @@
 import React from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
-export function PaymentError() {
+import { StorefrontSkin } from './storefrontSkin';
+function PaymentErrorPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const error = searchParams.get('error') || 'An unknown error occurred';
@@ -83,5 +84,14 @@ export function PaymentError() {
         </div>
       </div>
     </div>
+  );
+}
+
+/** Storefront visitors (shop, auction deposits) get the storefront look. */
+export function PaymentError() {
+  return (
+    <StorefrontSkin>
+      <PaymentErrorPage />
+    </StorefrontSkin>
   );
 }

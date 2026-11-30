@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import axiosInstance from '../../axiosInstance';
 import Swal from 'sweetalert2';
+import { INK, GREEN, CLAY, SAND, BORDER, RUST, mono, sans, serif } from '../Shop/storefront';
 
+import { accent } from '../Shop/storefront';
 // =============================================================================
 //  src/components/Auction/AuctionAccessPanel.jsx — remplace ton fichier actuel
 //
@@ -16,16 +18,7 @@ import Swal from 'sweetalert2';
 //  qui ne paie pas. « Coffee Co » ne se poursuit pas.
 // =============================================================================
 
-const INK = '#14231a';
-const GREEN = '#16803c';
-const CLAY = '#a9784f';
-const SAND = '#eee9de';
-const RUST = '#c2410c';
-const BORDER = 'rgba(20,35,26,0.12)';
 
-const mono = { fontFamily: "'JetBrains Mono', monospace" };
-const sans = { fontFamily: "'Epilogue', sans-serif" };
-const serif = { fontFamily: "'Cormorant Garamond', serif" };
 
 const fmt = (n) =>
   Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -47,7 +40,7 @@ const inputStyle = (err) => ({
 
 const labelStyle = {
   ...sans, fontSize: 11, letterSpacing: 1.2, textTransform: 'uppercase',
-  color: 'rgba(20,35,26,0.5)', marginBottom: 6, display: 'block',
+  color: 'rgba(43,30,21,0.5)', marginBottom: 6, display: 'block',
 };
 
 const Field = ({ label, required, error, hint, children }) => (
@@ -57,7 +50,7 @@ const Field = ({ label, required, error, hint, children }) => (
     </label>
     {children}
     {hint && !error && (
-      <p style={{ ...sans, fontSize: 11.5, color: 'rgba(20,35,26,0.4)', marginTop: 5 }}>
+      <p style={{ ...sans, fontSize: 11.5, color: 'rgba(43,30,21,0.4)', marginTop: 5 }}>
         {hint}
       </p>
     )}
@@ -69,8 +62,9 @@ const Field = ({ label, required, error, hint, children }) => (
 
 const Shell = ({ tone = GREEN, children }) => (
   <div style={{
-    background: '#fff', border: `1px solid ${tone}40`, borderLeft: `3px solid ${tone}`,
-    borderRadius: 12, padding: '26px 28px', margin: '32px 0',
+    background: '#fff', border: `1px solid ${BORDER}`, borderTop: `1px solid ${tone}55`,
+    borderRadius: 22, padding: 'clamp(24px, 3vw, 36px)', margin: '32px 0',
+    boxShadow: '0 18px 40px rgba(43,30,21,0.05)',
   }}>
     {children}
   </div>
@@ -92,7 +86,7 @@ const Steps = ({ step }) => (
         <div style={{ height: 3, borderRadius: 3, marginBottom: 8,
           background: i <= step ? GREEN : SAND, transition: 'background 0.3s' }}/>
         <span style={{ ...sans, fontSize: 11, letterSpacing: 0.5,
-          color: i <= step ? GREEN : 'rgba(20,35,26,0.35)',
+          color: i <= step ? GREEN : 'rgba(43,30,21,0.35)',
           fontWeight: i === step ? 700 : 400 }}>
           {i + 1}. {label}
         </span>
@@ -188,8 +182,8 @@ const AuctionAccessPanel = ({ auction, registration, onChange }) => {
   const btn = (primary) => ({
     ...sans, padding: '13px 28px', borderRadius: 100,
     border: primary ? 'none' : `1px solid ${BORDER}`,
-    background: primary ? (busy ? 'rgba(22,128,60,0.5)' : GREEN) : 'transparent',
-    color: primary ? '#f7f4ee' : 'rgba(20,35,26,0.6)',
+    background: primary ? (busy ? accent(0.5) : GREEN) : 'transparent',
+    color: primary ? '#f8f5ef' : 'rgba(43,30,21,0.6)',
     fontWeight: primary ? 700 : 400, fontSize: 14,
     cursor: busy ? 'wait' : 'pointer',
   });
@@ -208,7 +202,7 @@ const AuctionAccessPanel = ({ auction, registration, onChange }) => {
           Register to bid in this auction
         </h3>
         <p style={{ ...sans, fontSize: 14, lineHeight: 1.7,
-          color: 'rgba(20,35,26,0.65)', marginBottom: 24 }}>
+          color: 'rgba(43,30,21,0.65)', marginBottom: 24 }}>
           {auction.access_mode === 'deposit'
             ? `Bidding opens once your company details are on file and we receive a refundable deposit of ${fmt(auction.deposit_amount)} ${auction.currency}.`
             : 'Our team reviews each bidder before the auction. Tell us who you are and we will come back to you shortly.'}
@@ -272,8 +266,8 @@ const AuctionAccessPanel = ({ auction, registration, onChange }) => {
                       ...sans, padding: '11px 12px', borderRadius: 10, fontSize: 13,
                       cursor: 'pointer', textAlign: 'left',
                       border: `1px solid ${form.buyer_type === t.id ? GREEN : BORDER}`,
-                      background: form.buyer_type === t.id ? 'rgba(22,128,60,0.08)' : '#fff',
-                      color: form.buyer_type === t.id ? GREEN : 'rgba(20,35,26,0.65)',
+                      background: form.buyer_type === t.id ? accent(0.08) : '#fff',
+                      color: form.buyer_type === t.id ? GREEN : 'rgba(43,30,21,0.65)',
                       fontWeight: form.buyer_type === t.id ? 700 : 400,
                     }}>
                     {t.label}
@@ -313,7 +307,7 @@ const AuctionAccessPanel = ({ auction, registration, onChange }) => {
             </div>
 
             <Field label="Annual green coffee volume (kg)"
-              hint="Helps us set your bidding limit — an estimate is fine">
+              hint="Helps us set your bidding limit (an estimate is fine)">
               <input type="number" min="0" step="0.01" style={inputStyle(false)}
                 value={form.annual_volume_kg || ''} onChange={set('annual_volume_kg')}/>
             </Field>
@@ -351,7 +345,7 @@ const AuctionAccessPanel = ({ auction, registration, onChange }) => {
           Pay your deposit to unlock bidding
         </h3>
         <p style={{ ...sans, fontSize: 14, lineHeight: 1.7,
-          color: 'rgba(20,35,26,0.65)', marginBottom: 18 }}>
+          color: 'rgba(43,30,21,0.65)', marginBottom: 18 }}>
           A deposit of{' '}
           <strong style={mono}>{fmt(registration.deposit_amount)} {registration.deposit_currency}</strong>{' '}
           opens a bidding limit of{' '}
@@ -360,7 +354,7 @@ const AuctionAccessPanel = ({ auction, registration, onChange }) => {
           for it.
         </p>
         <button onClick={payDeposit} disabled={busy}
-          style={{ ...btn(true), background: busy ? 'rgba(169,120,79,0.5)' : CLAY }}>
+          style={{ ...btn(true), background: busy ? 'rgba(138,90,53,0.5)' : CLAY }}>
           {busy ? 'Redirecting…' : `Pay ${fmt(registration.deposit_amount)} ${registration.deposit_currency}`}
         </button>
       </Shell>
@@ -376,7 +370,7 @@ const AuctionAccessPanel = ({ auction, registration, onChange }) => {
         <h3 style={{ ...serif, fontSize: 22, color: INK, fontWeight: 500, margin: '0 0 8px' }}>
           Your registration is under review
         </h3>
-        <p style={{ ...sans, fontSize: 14, color: 'rgba(20,35,26,0.65)', margin: 0 }}>
+        <p style={{ ...sans, fontSize: 14, color: 'rgba(43,30,21,0.65)', margin: 0 }}>
           We check company details before opening bidding. You will hear from us shortly.
         </p>
       </Shell>
@@ -389,7 +383,7 @@ const AuctionAccessPanel = ({ auction, registration, onChange }) => {
         <h3 style={{ ...serif, fontSize: 22, color: INK, fontWeight: 500, margin: '0 0 8px' }}>
           Bidding is closed on your account
         </h3>
-        <p style={{ ...sans, fontSize: 14, color: 'rgba(20,35,26,0.65)', margin: 0 }}>
+        <p style={{ ...sans, fontSize: 14, color: 'rgba(43,30,21,0.65)', margin: 0 }}>
           Contact us if you believe this is a mistake.
         </p>
       </Shell>
@@ -427,7 +421,7 @@ const AuctionAccessPanel = ({ auction, registration, onChange }) => {
             {registration.is_verified && (
               <span style={{ ...sans, fontSize: 11, fontWeight: 700, letterSpacing: 0.8,
                 padding: '4px 11px', borderRadius: 100,
-                background: 'rgba(22,128,60,0.1)', color: GREEN }}>
+                background: accent(0.1), color: GREEN }}>
                 Verified
               </span>
             )}
@@ -439,7 +433,7 @@ const AuctionAccessPanel = ({ auction, registration, onChange }) => {
             <div style={{ ...mono, fontSize: 16, color: tight ? RUST : INK }}>
               {fmt(remaining)} {auction.currency}
             </div>
-            <div style={{ ...sans, fontSize: 11, color: 'rgba(20,35,26,0.45)', marginBottom: 8 }}>
+            <div style={{ ...sans, fontSize: 11, color: 'rgba(43,30,21,0.45)', marginBottom: 8 }}>
               left of {fmt(registration.bid_limit)} {auction.currency}
             </div>
             <div style={{ height: 4, borderRadius: 4, background: SAND, overflow: 'hidden' }}>

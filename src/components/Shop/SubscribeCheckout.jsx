@@ -5,6 +5,7 @@ import PaymentModal from '../Payment/PaymentModal';
 import { subscriptionCheckoutProvider } from '../Payment/paymentProviders';
 import { clearPaymentReturn } from '../../utils/paymentReturn';
 import { useRegionalPricing, COUNTRIES } from '../../utils/region';
+import { BG, INK, GREEN, SAND, BORDER, RUST, mono, sans, serif } from './storefront';
 
 // =============================================================================
 //  src/components/Shop/SubscribeCheckout.jsx — NOUVEAU
@@ -20,16 +21,7 @@ import { useRegionalPricing, COUNTRIES } from '../../utils/region';
 //  abonnement déjà créé survivent à l'aller-retour (sessionStorage).
 // =============================================================================
 
-const BG = '#f7f4ee';
-const INK = '#14231a';
-const GREEN = '#16803c';
-const SAND = '#eee9de';
-const RUST = '#a03b2e';
-const BORDER = 'rgba(20,35,26,0.12)';
 
-const mono = { fontFamily: "'JetBrains Mono', monospace" };
-const sans = { fontFamily: "'Epilogue', sans-serif" };
-const serif = { fontFamily: "'Cormorant Garamond', serif" };
 
 const RESUME_POLL_MS = 4000;
 const RESUME_MAX_MS = 3 * 60 * 1000;
@@ -40,7 +32,7 @@ const fmt = (n, min = 0) =>
 const everyLabel = (w) => (Number(w) === 1 ? 'every week' : `every ${w} weeks`);
 
 const labelStyle = {
-  ...sans, fontSize: 11, letterSpacing: 1.5, color: 'rgba(20,35,26,0.5)',
+  ...sans, fontSize: 11, letterSpacing: 1.5, color: 'rgba(43,30,21,0.5)',
   textTransform: 'uppercase', marginBottom: 6, display: 'block',
 };
 const inputStyle = {
@@ -63,7 +55,7 @@ const loadSaved = (key) => {
 const Row = ({ label, children }) => (
   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16, padding: '10px 0',
     borderTop: `1px solid ${BORDER}` }}>
-    <span style={{ ...sans, fontSize: 13, color: 'rgba(20,35,26,0.55)' }}>{label}</span>
+    <span style={{ ...sans, fontSize: 13, color: 'rgba(43,30,21,0.55)' }}>{label}</span>
     <span style={{ ...mono, fontSize: 13.5, color: INK, textAlign: 'right' }}>{children}</span>
   </div>
 );
@@ -189,7 +181,7 @@ export default function SubscribeCheckout() {
         <h1 style={{ ...serif, fontSize: 36, color: INK, fontWeight: 500, margin: 0 }}>
           Your subscription is active
         </h1>
-        <p style={{ ...sans, color: 'rgba(20,35,26,0.6)', maxWidth: 440, lineHeight: 1.6 }}>
+        <p style={{ ...sans, color: 'rgba(43,30,21,0.6)', maxWidth: 440, lineHeight: 1.6 }}>
           Your first delivery is paid. Before each next delivery, you will receive an SMS
           on <strong>{form.phone_number}</strong> with a link to pay it.
         </p>
@@ -198,7 +190,7 @@ export default function SubscribeCheckout() {
             Manage my subscription →
           </Link>
         )}
-        <Link to="/shop" style={{ ...sans, fontSize: 13, color: 'rgba(20,35,26,0.5)' }}>
+        <Link to="/shop" style={{ ...sans, fontSize: 13, color: 'rgba(43,30,21,0.5)' }}>
           ← Back to shop
         </Link>
       </div>
@@ -211,7 +203,7 @@ export default function SubscribeCheckout() {
         <h1 style={{ ...serif, fontSize: 30, color: INK, fontWeight: 500, margin: 0 }}>
           Confirming your payment…
         </h1>
-        <p style={{ ...sans, color: 'rgba(20,35,26,0.6)', maxWidth: 420, lineHeight: 1.6 }}>
+        <p style={{ ...sans, color: 'rgba(43,30,21,0.6)', maxWidth: 420, lineHeight: 1.6 }}>
           DPO is confirming your payment. This page updates by itself, please keep it open.
         </p>
       </div>
@@ -223,7 +215,7 @@ export default function SubscribeCheckout() {
   if (!product || !qty) {
     return (
       <div style={centered}>
-        <p style={{ ...sans, color: 'rgba(20,35,26,0.5)' }}>This subscription link is not valid anymore.</p>
+        <p style={{ ...sans, color: 'rgba(43,30,21,0.5)' }}>This subscription link is not valid anymore.</p>
         <Link to="/shop" style={{ ...sans, fontSize: 13, color: GREEN, fontWeight: 700 }}>← Back to shop</Link>
       </div>
     );
@@ -238,7 +230,7 @@ export default function SubscribeCheckout() {
     <div style={{ background: BG, minHeight: '100vh', padding: '48px 24px' }}>
       <div style={{ maxWidth: 920, margin: '0 auto' }}>
 
-        <Link to={`/shop/${product.id}`} style={{ ...sans, fontSize: 12, color: 'rgba(20,35,26,0.5)',
+        <Link to={`/shop/${product.id}`} style={{ ...sans, fontSize: 12, color: 'rgba(43,30,21,0.5)',
           textDecoration: 'none', marginBottom: 24, display: 'inline-block' }}>
           ← Back to product
         </Link>
@@ -281,12 +273,12 @@ export default function SubscribeCheckout() {
 
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center',
                 paddingTop: 14, borderTop: `1px solid ${BORDER}` }}>
-                <span style={{ ...sans, fontSize: 13, color: 'rgba(20,35,26,0.6)' }}>To pay today</span>
+                <span style={{ ...sans, fontSize: 13, color: 'rgba(43,30,21,0.6)' }}>To pay today</span>
                 <span style={{ ...mono, fontSize: 20, color: INK }}>{fmt(deliveryTotal, 2)} {product.currency}</span>
               </div>
             </div>
 
-            <p style={{ ...sans, fontSize: 12.5, color: 'rgba(20,35,26,0.55)', lineHeight: 1.6, marginTop: 14 }}>
+            <p style={{ ...sans, fontSize: 12.5, color: 'rgba(43,30,21,0.55)', lineHeight: 1.6, marginTop: 14 }}>
               Today you pay the first delivery. Before each next delivery, you receive an SMS
               with a link to pay it at the current price. Pause or cancel anytime from that link.
             </p>
@@ -322,7 +314,7 @@ export default function SubscribeCheckout() {
                   onChange={e => setCountry(e.target.value)}>
                   {COUNTRIES.map(c => <option key={c.code} value={c.code}>{c.name}</option>)}
                 </select>
-                <p style={{ ...sans, fontSize: 11.5, color: 'rgba(20,35,26,0.45)', marginTop: 4 }}>
+                <p style={{ ...sans, fontSize: 11.5, color: 'rgba(43,30,21,0.45)', marginTop: 4 }}>
                   Prices depend on the delivery country.
                 </p>
               </div>
@@ -345,7 +337,7 @@ export default function SubscribeCheckout() {
         </div>
       </div>
 
-      <PaymentModal
+      <PaymentModal variant="storefront"
         isOpen={paying}
         onClose={() => setPaying(false)}
         title={`Subscription · ${fmt(qty)} kg ${product.name}, ${everyLabel(weeks)}`}

@@ -3,7 +3,8 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import axiosInstance from '../../axiosInstance';
 import { peekPaymentReturn } from '../../utils/paymentReturn';
 
-export default function PaymentSuccess() {
+import { StorefrontSkin } from './storefrontSkin';
+function PaymentSuccessPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const transToken = searchParams.get('TransactionToken');
@@ -331,5 +332,14 @@ export default function PaymentSuccess() {
         </div>
       </div>
     </div>
+  );
+}
+
+/** Storefront visitors (shop, auction deposits) get the storefront look. */
+export default function PaymentSuccess() {
+  return (
+    <StorefrontSkin>
+      <PaymentSuccessPage />
+    </StorefrontSkin>
   );
 }

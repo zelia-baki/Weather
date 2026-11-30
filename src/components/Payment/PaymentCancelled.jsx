@@ -2,7 +2,8 @@ import React, { useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { clearPaymentReturn, peekPaymentReturn } from '../../utils/paymentReturn';
 
-export function PaymentCancelled() {
+import { StorefrontSkin } from './storefrontSkin';
+function PaymentCancelledPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const transToken = searchParams.get('TransactionToken');
@@ -86,5 +87,14 @@ export function PaymentCancelled() {
         </div>
       </div>
     </div>
+  );
+}
+
+/** Storefront visitors (shop, auction deposits) get the storefront look. */
+export function PaymentCancelled() {
+  return (
+    <StorefrontSkin>
+      <PaymentCancelledPage />
+    </StorefrontSkin>
   );
 }
