@@ -469,19 +469,18 @@ const CropManager = () => {
   );
 
   return (
-    <div className="light-panel xl:flex xl:h-[calc(100vh-7rem)] xl:flex-col">
+    <div className="light-panel lg:flex lg:h-[calc(100vh-7rem)] lg:flex-col">
       <PageHeader icon={Sprout} eyebrow="Farm" title="Crops"
         subtitle={`${formatNumber(crops.length)} crops · click a crop to see and edit its details on the right`}
         actions={<Button icon={Plus} onClick={() => openSection('quick')}>New crop</Button>} />
 
-      <div className={`grid gap-5 xl:min-h-0 xl:flex-1 xl:grid-rows-[minmax(0,1fr)] ${
-        panel === 'rail' ? 'lg:grid-cols-[60px_minmax(0,1fr)]' : 'lg:grid-cols-[260px_minmax(0,1fr)]'} ${
+      <div className={`grid gap-5 lg:min-h-0 lg:flex-1 lg:grid-rows-[minmax(0,1fr)] ${
         panel === 'rail'
-          ? (detailPanel === 'rail' ? 'xl:grid-cols-[60px_minmax(0,1fr)_60px]' : 'xl:grid-cols-[60px_minmax(0,1fr)_440px]')
-          : (detailPanel === 'rail' ? 'xl:grid-cols-[260px_minmax(0,1fr)_60px]' : 'xl:grid-cols-[260px_minmax(0,1fr)_440px]')}`}>
+          ? (detailPanel === 'rail' ? 'lg:grid-cols-[60px_minmax(0,1fr)_60px] xl:grid-cols-[60px_minmax(0,1fr)_60px]' : 'lg:grid-cols-[60px_minmax(0,1fr)_340px] xl:grid-cols-[60px_minmax(0,1fr)_440px]')
+          : (detailPanel === 'rail' ? 'lg:grid-cols-[220px_minmax(0,1fr)_60px] xl:grid-cols-[260px_minmax(0,1fr)_60px]' : 'lg:grid-cols-[220px_minmax(0,1fr)_340px] xl:grid-cols-[260px_minmax(0,1fr)_440px]')}`}>
         {/* ── Colonne gauche : sections dépliables, ou barre d'icônes quand elle est réduite ── */}
         {panel === 'rail' ? (
-          <aside aria-label="Crop panel (collapsed)" className="hidden lg:block lg:sticky lg:top-20 lg:self-start xl:static">
+          <aside aria-label="Crop panel (collapsed)" className="hidden lg:block lg:self-start">
             <div className="flex flex-col items-center gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm">
               {[
                 { k: 'expand', Icon: PanelLeftOpen, label: 'Show panel  ( [ )', onClick: () => setPanel('open') },
@@ -499,7 +498,7 @@ const CropManager = () => {
             </div>
           </aside>
         ) : (
-          <aside aria-label="Crop panel" className="nk-scroll space-y-3 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:self-start lg:overflow-y-auto lg:pb-2 xl:static xl:h-full xl:max-h-none xl:pr-1">
+          <aside aria-label="Crop panel" className="nk-scroll space-y-3 lg:h-full lg:overflow-y-auto lg:pb-2 lg:pr-1">
             <div className="flex items-center justify-between px-1">
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Panel</p>
               <button type="button" onClick={() => setPanel('rail')} title="Hide panel  ( [ )"
@@ -579,7 +578,7 @@ const CropManager = () => {
         )}
 
         {/* ── Colonne droite : recherche + cultures ── */}
-        <section aria-label="Crops" className="nk-scroll min-w-0 xl:h-full xl:overflow-y-auto xl:pr-1">
+        <section aria-label="Crops" className="nk-scroll min-w-0 lg:h-full lg:overflow-y-auto lg:pr-1">
           {midView === 'crops' && (
             <>
           <div className="mb-4 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:flex-row sm:items-center">
@@ -743,7 +742,7 @@ const CropManager = () => {
 
         {/* ── Colonne droite : détail fixe de la culture choisie ── */}
         {detailPanel === 'rail' ? (
-          <aside aria-label="Crop details (collapsed)" className="hidden xl:block xl:self-start">
+          <aside aria-label="Crop details (collapsed)" className="hidden lg:block lg:self-start">
             <div className="flex flex-col items-center gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm">
               <button type="button" onClick={() => setDetailPanel('open')} aria-label="Show details  ( ] )" title="Show details  ( ] )"
                 className="flex h-11 w-11 items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600">
@@ -770,7 +769,7 @@ const CropManager = () => {
             </div>
           </aside>
         ) : (
-        <aside aria-label="Crop details" className="hidden xl:block xl:h-full xl:min-h-0">
+        <aside aria-label="Crop details" className="hidden lg:block lg:h-full lg:min-h-0">
           <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
             {propsCrop ? (
               <div className="flex min-h-0 flex-1 flex-col">{detail}</div>
@@ -787,10 +786,10 @@ const CropManager = () => {
       </div>
 
       {/* ── Petits écrans : le détail s'ouvre par-dessus ── */}
-      {propsCrop && <div className="fixed inset-0 z-40 bg-slate-900/30 xl:hidden" onClick={closeProps}/>}
+      {propsCrop && <div className="fixed inset-0 z-40 bg-slate-900/30 lg:hidden" onClick={closeProps}/>}
       {propsCrop && (
         <div role="dialog" aria-modal="true" aria-label={`${propsCrop.name} properties`}
-          className="fixed right-0 top-0 z-50 flex h-full w-full max-w-2xl flex-col bg-white shadow-2xl light-panel nk-font xl:hidden">
+          className="fixed right-0 top-0 z-50 flex h-full w-full max-w-2xl flex-col bg-white shadow-2xl light-panel nk-font lg:hidden">
           {detail}
         </div>
       )}
