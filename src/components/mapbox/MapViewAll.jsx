@@ -148,7 +148,8 @@ const addLayers = (map, farmsData, polysData) => {
 };
 
 // =============================================================================
-const MapViewAll = () => {
+// ownerType / height : pour l'afficher dans une autre page (ex. Farms → « Map of all farms »)
+const MapViewAll = ({ ownerType, height } = {}) => {
   const mapContainerRef = useRef();
   const mapRef          = useRef();
   const boundsRef       = useRef(null);
@@ -159,7 +160,7 @@ const MapViewAll = () => {
   const polyTimerRef    = useRef(null);
   const hoverRef        = useRef(null);
   const location        = useLocation();
-  const owner_type      = location.state?.owner_type || "farmer";
+  const owner_type      = ownerType || location.state?.owner_type || "farmer";
 
   const [count,        setCount]        = useState(0);
   const [totalArea,    setTotalArea]    = useState(0);
@@ -374,7 +375,7 @@ const MapViewAll = () => {
     : null;
 
   return (
-    <div style={{ position: "relative", width: "100%", height: "calc(100vh - 60px)",
+    <div style={{ position: "relative", width: "100%", height: height || "calc(100vh - 60px)",
                   fontFamily: "system-ui,sans-serif", overflow: "hidden" }}>
 
       <style>{`

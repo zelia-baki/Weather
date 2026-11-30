@@ -1,30 +1,55 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Swal from 'sweetalert2';
 import axiosInstance from '../../../axiosInstance';
-import { Link } from 'react-router-dom';
+import { RowActions, Pagination, ListSkeleton, SearchField, EmptyState, Button } from '../../ui/nk';
 import {
   TreePine, Map, PenLine, BarChart2, Leaf, Edit2, Trash2,
-  Check, ChevronLeft, ChevronRight, Download, Radio,
+  Check, Download, Radio,
 } from 'lucide-react';
 
 const ForestList = () => {
   const [forests,         setForests]         = useState([]);
   const [currentPage,     setCurrentPage]     = useState(1);
   const [totalPages,      setTotalPages]      = useState(1);
+  const [total,           setTotal]           = useState(0);
+  const [perPage,         setPerPage]         = useState(25);
+  const [search,          setSearch]          = useState('');
+  const [searching,       setSearching]       = useState(false);
+  const [loading,         setLoading]         = useState(true);
   const [editingForestId, setEditingForestId] = useState(null);
   const [editedForest,    setEditedForest]    = useState({});
+  const searchTimer = useRef(null);
 
-  useEffect(() => { fetchForests(currentPage); }, [currentPage]);
-
-  const fetchForests = async (page) => {
+  const fetchForests = useCallback(async (page, term = search, size = perPage) => {
+    setLoading(true);
     try {
-      const response = await axiosInstance.get(`/api/forest/?page=${page}`);
-      setForests(response.data.forests);
-      setTotalPages(response.data.total_pages);
+      const params = new URLSearchParams({ page, per_page: size });
+      if (term.trim()) params.set('search', term.trim());
+      const response = await axiosInstance.get(`/api/forest/?${params}`);
+      const list = response.data.forests || [];
+      setForests(list);
+      setTotalPages(response.data.total_pages || 1);
+      // total_forests : backend à jour ; sinon estimation à partir des pages
+      setTotal(response.data.total_forests ?? list.length);
     } catch {
       Swal.fire({ icon: 'error', title: 'Error', text: 'Failed to fetch forests.', customClass: { popup: 'rounded-2xl' } });
+    } finally {
+      setLoading(false); setSearching(false);
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [perPage]);
+
+  useEffect(() => { fetchForests(currentPage, search, perPage); },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [currentPage, perPage]);
+
+  const handleSearchChange = (e) => {
+    const val = e.target.value;
+    setSearch(val); setSearching(true);
+    clearTimeout(searchTimer.current);
+    searchTimer.current = setTimeout(() => { setCurrentPage(1); fetchForests(1, val); }, 350);
   };
+  const clearSearch = () => { setSearch(''); setCurrentPage(1); fetchForests(1, ''); };
 
   const handleEditClick = (forest) => {
     setEditingForestId(forest.id);
@@ -100,105 +125,108 @@ const ForestList = () => {
     }
   };
 
-  const handlePageChange = (page) => {
-    if (page >= 1 && page <= totalPages) setCurrentPage(page);
-  };
-
-  const forestActions = (forest) => [
-    { icon: <Map size={12}/>,    label: 'View',   to: '/mapview', state: { owner_id: forest.id, owner_type: 'forest' }, cls: 'bg-blue-50 text-blue-700 hover:bg-blue-100 border-blue-200' },
-    { icon: <PenLine size={12}/>,label: 'Draw',    to: '/mapbox',  state: { owner_id: forest.id, owner_type: 'forest' }, cls: 'bg-purple-50 text-purple-700 hover:bg-purple-100 border-purple-200' },
-    { icon: <BarChart2 size={12}/>, label: 'Report', to: '/reportforest', state: { forestId: forest.id }, cls: 'bg-orange-50 text-orange-700 hover:bg-orange-100 border-orange-200' },
-    { icon: <Leaf size={12}/>,   label: 'Carbon',  to: '/reportcarbonforest', state: { forestId: forest.id }, cls: 'bg-teal-50 text-teal-700 hover:bg-teal-100 border-teal-200' },
-    { icon: <Radio size={12}/>,  label: 'SatIndex', to: `/sentinel/forest/${forest.id}`, state: { forestId: forest.id }, cls: 'bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border-indigo-200' },
-    { icon: <Radio size={12}/>,  label: 'Imagery', to: `/imagery/forest/${forest.id}`, state: { forestId: forest.id }, cls: 'bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border-indigo-200' },
+  // Actions d'une forêt : 3 visibles, le reste dans « More »
+  const forestPrimary = (forest) => [
+    { icon: Map, label: 'Map', to: '/mapview', state: { owner_id: forest.id, owner_type: 'forest' } },
+    { icon: BarChart2, label: 'Report', to: '/reportforest', state: { forestId: forest.id } },
+    { icon: Leaf, label: 'Carbon', to: '/reportcarbonforest', state: { forestId: forest.id } },
+  ];
+  const forestMenu = (forest) => [
+    { icon: PenLine, label: 'Draw polygon', to: '/mapbox', state: { owner_id: forest.id, owner_type: 'forest' } },
+    { icon: Radio, label: 'Satellite index', to: `/sentinel/forest/${forest.id}`, state: { forestId: forest.id } },
+    { icon: Radio, label: 'Imagery', to: `/imagery/forest/${forest.id}`, state: { forestId: forest.id } },
+    { icon: Download, label: 'Export polygon', onClick: () => handleExportPolygon(forest) },
+    { icon: Edit2, label: 'Edit forest', onClick: () => handleEditClick(forest) },
+    { icon: Trash2, label: 'Delete forest', danger: true, onClick: () => handleDelete(forest.id, forest.name) },
   ];
 
+  const editCls = 'h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20';
+
+  const editRow = (forest) => editingForestId === forest.id;
+  const actions = (forest) => editRow(forest) ? (
+    <div className="flex justify-end gap-1.5">
+      <Button icon={Check} onClick={handleSaveClick} className="min-h-[36px] px-3">Save</Button>
+      <Button variant="secondary" onClick={() => setEditingForestId(null)} className="min-h-[36px] px-3">Cancel</Button>
+    </div>
+  ) : (
+    <RowActions primary={forestPrimary(forest)} menu={forestMenu(forest)} label={`More actions for ${forest.name}`} />
+  );
+
+  const nameCell = (forest) => editRow(forest) ? (
+    <div className="flex flex-col gap-2 sm:flex-row">
+      <label className="sr-only" htmlFor={`forest-name-${forest.id}`}>Forest name</label>
+      <input id={`forest-name-${forest.id}`} name="name" value={editedForest.name || ''} onChange={handleInputChange} className={editCls} />
+      <label className="sr-only" htmlFor={`forest-type-${forest.id}`}>Tree type</label>
+      <input id={`forest-type-${forest.id}`} name="tree_type" value={editedForest.tree_type || ''} onChange={handleInputChange} className={editCls} />
+    </div>
+  ) : (
+    <div className="flex items-center gap-3">
+      <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-100">
+        <TreePine size={16} />
+      </span>
+      <div className="min-w-0">
+        <p className="truncate font-semibold text-slate-900">{forest.name}</p>
+        <p className="font-mono text-xs text-slate-500">#{forest.id}</p>
+      </div>
+    </div>
+  );
+
   return (
-    <div className="space-y-3">
-      {forests.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-12 text-center">
-          <TreePine size={40} className="mx-auto mb-3 text-gray-300"/>
-          <p className="text-gray-500 font-medium">No forests found</p>
-          <p className="text-gray-400 text-sm mt-1">Create your first forest to get started</p>
-        </div>
-      ) : forests.map((forest) => (
-        <div key={forest.id}
-          className="bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-md hover:border-emerald-200 transition-all p-4 sm:p-5">
-          <div className="flex flex-col sm:flex-row sm:items-start gap-4">
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-3 mb-2">
-                <div className="w-9 h-9 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-700 font-bold text-sm flex-shrink-0">
-                  <TreePine size={16}/>
-                </div>
-                <div className="flex-1 min-w-0">
-                  {editingForestId === forest.id ? (
-                    <div className="flex flex-col sm:flex-row gap-2">
-                      <input
-                        type="text" name="name" value={editedForest.name} onChange={handleInputChange}
-                        className="border border-gray-200 rounded-lg px-2.5 py-1.5 text-sm font-semibold text-gray-800
-                                   focus:outline-none focus:ring-2 focus:ring-emerald-400"
-                      />
-                      <input
-                        type="text" name="tree_type" value={editedForest.tree_type} onChange={handleInputChange}
-                        className="border border-gray-200 rounded-lg px-2.5 py-1.5 text-sm text-gray-600
-                                   focus:outline-none focus:ring-2 focus:ring-emerald-400"
-                      />
-                    </div>
-                  ) : (
-                    <>
-                      <h3 className="font-bold text-gray-800 leading-tight">{forest.name}</h3>
-                      <p className="text-xs text-gray-400 font-mono">#{forest.id} · {forest.tree_type}</p>
-                    </>
+    <div>
+      <div className="mb-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <SearchField id="forest-search" value={search} onChange={handleSearchChange} onClear={clearSearch}
+          busy={searching} label="Search forests" placeholder="Search by forest name or tree type…" />
+      </div>
+
+      {loading && forests.length === 0 ? (
+        <ListSkeleton rows={6} />
+      ) : forests.length === 0 ? (
+        <EmptyState icon={TreePine}
+          title={search ? 'No forest matches your search' : 'No forests yet'}
+          text={search ? 'Try another name or tree type.' : 'Create your first forest, or bulk import boundaries.'}
+          action={search ? <Button variant="secondary" onClick={clearSearch}>Clear search</Button> : null} />
+      ) : (
+        <div aria-busy={loading} className={`overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-opacity ${loading ? 'opacity-60' : ''}`}>
+          <table className="nk-table hidden md:table">
+            <thead>
+              <tr>
+                <th scope="col">Forest</th>
+                <th scope="col">Tree type</th>
+                <th scope="col" className="text-right"><span className="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {forests.map((forest) => (
+                <tr key={forest.id}>
+                  <td colSpan={editRow(forest) ? 2 : 1}>{nameCell(forest)}</td>
+                  {!editRow(forest) && (
+                    <td>
+                      {forest.tree_type
+                        ? <span className="inline-flex rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">{forest.tree_type}</span>
+                        : <span className="text-slate-400">—</span>}
+                    </td>
                   )}
-                </div>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap gap-1.5 sm:justify-end">
-              {forestActions(forest).map(({ icon, label, to, state, cls }) => (
-                <Link key={label} to={to} state={state}
-                  className={`inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-lg border transition-colors ${cls}`}>
-                  {icon} {label}
-                </Link>
+                  <td className="text-right">{actions(forest)}</td>
+                </tr>
               ))}
-              <button onClick={() => handleExportPolygon(forest)}
-                className="inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-lg border bg-cyan-50 text-cyan-700 hover:bg-cyan-100 border-cyan-200 transition-colors">
-                <Download size={12}/> Export
-              </button>
+            </tbody>
+          </table>
 
-              {editingForestId === forest.id ? (
-                <button onClick={handleSaveClick}
-                  className="inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-lg border bg-green-50 text-green-700 hover:bg-green-100 border-green-200 transition-colors">
-                  <Check size={12}/> Save
-                </button>
-              ) : (
-                <button onClick={() => handleEditClick(forest)}
-                  className="inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-lg border bg-yellow-50 text-yellow-700 hover:bg-yellow-100 border-yellow-200 transition-colors">
-                  <Edit2 size={12}/> Edit
-                </button>
-              )}
-              <button onClick={() => handleDelete(forest.id, forest.name)}
-                className="inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-lg border bg-red-50 text-red-700 hover:bg-red-100 border-red-200 transition-colors">
-                <Trash2 size={12}/> Delete
-              </button>
-            </div>
-          </div>
-        </div>
-      ))}
-
-      {totalPages > 1 && (
-        <div className="flex items-center justify-between mt-5 bg-white rounded-2xl border border-gray-100 shadow-sm px-5 py-3">
-          <button onClick={() => handlePageChange(currentPage - 1)} disabled={currentPage === 1}
-            className="inline-flex items-center gap-1 text-sm font-medium text-gray-600 hover:text-gray-800 disabled:opacity-40 disabled:cursor-not-allowed">
-            <ChevronLeft size={16}/> Previous
-          </button>
-          <span className="text-sm text-gray-500">Page {currentPage} of {totalPages}</span>
-          <button onClick={() => handlePageChange(currentPage + 1)} disabled={currentPage === totalPages}
-            className="inline-flex items-center gap-1 text-sm font-medium text-gray-600 hover:text-gray-800 disabled:opacity-40 disabled:cursor-not-allowed">
-            Next <ChevronRight size={16}/>
-          </button>
+          <ul className="divide-y divide-slate-100 md:hidden">
+            {forests.map((forest) => (
+              <li key={forest.id} className="p-4">
+                {nameCell(forest)}
+                {!editRow(forest) && forest.tree_type && <p className="ml-12 mt-1 text-sm text-slate-600">{forest.tree_type}</p>}
+                <div className="mt-3">{actions(forest)}</div>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
+
+      <Pagination page={currentPage} totalPages={totalPages} total={total} perPage={perPage}
+        onPage={(p) => { setCurrentPage(p); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+        onPerPage={(n) => { setPerPage(n); setCurrentPage(1); }} noun="forests" />
     </div>
   );
 };

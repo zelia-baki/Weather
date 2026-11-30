@@ -63,21 +63,15 @@ import Threemonth from './components/Graph/Cgdthree.jsx';
 
 // ─── Farm ─────────────────────────────────────────────────────────────────────
 import FarmManager from './components/Farm/FarmManager.jsx';
-import FarmDataManager from './components/Farm/FarmDataManager.jsx';
+import FarmDataRedirect from './components/Farm/FarmDataRedirect.jsx';
 import Create from './components/Farm/Create.jsx';
 import Farmdata from './components/Farm/Farmdata.jsx';
-import FarmerGroupManager from './components/Farmergroup/FarmerGroup.jsx';
 
 // ─── Crops ────────────────────────────────────────────────────────────────────
 import Tabcrop from './components/crop/tabcrop.jsx';
-import Createcrop from './components/crop/Createcrop.jsx';
 import CropManager from './components/crop/CropManager.jsx';
 import CropEdit from './components/crop/CropEdit.jsx';
-import IrrigationManager from './components/crop/IrrigationManager.jsx';
-import CropCoefficientManager from './components/crop/CropCoefficientManager.jsx';
-import GradeManager from './components/crop/GradeManager.jsx';
 import StoreProductManager from './components/store/StoreProductManager.jsx';
-import HSCodeManager from './components/crop/HSCodeManager.jsx';
 
 // ─── Forest ───────────────────────────────────────────────────────────────────
 import ForestPage from './components/Forest/Fore/ForestPage.jsx';
@@ -286,7 +280,10 @@ const UserTypeRoute = ({ children, allowedRoles, requireWbii = false, requirePer
     }
 
     // ── Vérification du rôle ─────────────────────────────────────────────────
-    if (isAdmin || allowedRoles.includes(userType)) return children;
+    // ROLES.ADMIN / WAREHOUSE (['admin']) : seul le flag is_admin compte ; un
+    // user_type 'admin' sans is_admin ne doit pas ouvrir les pages d'administration.
+    const adminRoute = allowedRoles.length === 1 && allowedRoles[0] === 'admin';
+    if (isAdmin || (!adminRoute && allowedRoles.includes(userType))) return children;
 
     return (
       <AccessDeniedScreen
@@ -337,19 +334,20 @@ const layoutRoutes = [
 
   // ── Farm ─────────────────────────────────────────────────────────────────
   { path: '/farmmanager', component: <FarmManager />, roles: ROLES.FARM },
-  { path: '/farmdatamanager', component: <FarmDataManager />, roles: ROLES.FARM },
+  { path: '/farmdatamanager', component: <FarmDataRedirect />, roles: ROLES.FARM },   // intégré à Farms (onglet Data)
   { path: '/createfarm', component: <Create />, roles: ROLES.FARM },
   { path: '/farmdata', component: <Farmdata />, roles: ROLES.FARM },
-  { path: '/farmergroup', component: <FarmerGroupManager />, roles: ROLES.FARM, permission: 'farmergroup' },
+  // Coopératives intégrées à Farm Manager (?view=groups) ; l'ancienne adresse y mène
+  { path: '/farmergroup', component: <Navigate replace to="/farmmanager?view=groups" />, roles: ROLES.FARM, permission: 'farmergroup' },
   { path: '/tabcrop', component: <Tabcrop />, roles: ROLES.FARM },
-  { path: '/cropmanage', component: <Createcrop />, roles: ROLES.FARM },
+  { path: '/cropmanage', component: <CropManager />, roles: ROLES.FARM },   // page Crops : cartes + propriétés (variétés, grades, HS, Kc, irrigation)
   { path: '/cropmanager', component: <CropManager />, roles: ROLES.FARM },
   { path: '/cropedit/:id', component: <CropEdit />, roles: ROLES.FARM },
-  { path: '/irrigationmanager', component: <IrrigationManager />, roles: ROLES.FARM },
-  { path: '/cropcoefficientmanager', component: <CropCoefficientManager />, roles: ROLES.FARM },
-  { path: '/grademanager', component: <GradeManager />, roles: ROLES.FARM },
-  { path: '/varietymanager', component: <VarietyManager />, roles: ROLES.FARM },//////////////////////////////
-  { path: '/hscodemanager', component: <HSCodeManager />, roles: ROLES.FARM },
+  { path: '/irrigationmanager', component: <Navigate to="/cropmanage?view=irrigation" replace />, roles: ROLES.FARM },   // intégré à la page Crops
+  { path: '/cropcoefficientmanager', component: <Navigate to="/cropmanage?view=kc" replace />, roles: ROLES.FARM },
+  { path: '/grademanager', component: <Navigate to="/cropmanage?view=grades" replace />, roles: ROLES.FARM },
+  { path: '/varietymanager', component: <Navigate to="/cropmanage?view=varieties" replace />, roles: ROLES.FARM },
+  { path: '/hscodemanager', component: <Navigate to="/cropmanage?view=hscodes" replace />, roles: ROLES.FARM },
   { path: '/storeProductManager', component: <StoreProductManager />, roles: ROLES.FARM, permission: 'store' },
 
   // ── Forest ───────────────────────────────────────────────────────────────
@@ -398,12 +396,12 @@ const layoutRoutes = [
   { path: '/imagery/forest/:forestId', component: <ImageryDashboard entityType="forest" />, roles: ROLES.FOREST, permission: 'imagery' },
 
   // Users
-  { path: '/createUsers', component: <CreateUsers />, roles: ROLES.ALL },
-  { path: '/usermanager', component: <UserManagement />, roles: ROLES.ALL },
-  { path: '/agentexport', component: <AgentExport />, roles: ROLES.ADMIN },
+  { path: '/createUsers', component: <CreateUsers />, roles: ROLES.ADMIN, adminOnly: true },
+  { path: '/usermanager', component: <UserManagement />, roles: ROLES.ADMIN, adminOnly: true },
+  { path: '/agentexport', component: <AgentExport />, roles: ROLES.ADMIN, adminOnly: true },
 
   // Blog
-  { path: '/blogadmin', component: <BlogAdmin />, roles: ROLES.ALL },
+  { path: '/blogadmin', component: <BlogAdmin />, roles: ROLES.ADMIN, adminOnly: true },
   { path: '/blogpublic', component: <BlogPublic />, roles: ROLES.ALL },
 
   // Category

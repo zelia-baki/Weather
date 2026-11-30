@@ -43,7 +43,7 @@ const Toast = ({ bg, children }) => (
 );
 
 // ═════════════════════════════════════════════════════════════════════════════
-const FarmReport = () => {
+const FarmReport = ({ farmId: farmIdProp } = {}) => {
   const [farmInfo, setFarmInfo] = useState(null);
   const [geoData, setGeoData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -55,7 +55,7 @@ const FarmReport = () => {
   const [forestMapImage, setForestMapImage] = useState(null);
 
   const hasSaved = useRef(false);
-  const farmId = useReportEntityId('farmId', 'WAK0001');
+  const farmId = useReportEntityId('farmId', 'WAK0001', farmIdProp);
 
   // ── Sauvegarde DB ─────────────────────────────────────────────────────────
   const saveReportToDatabase = useCallback(async (data) => {

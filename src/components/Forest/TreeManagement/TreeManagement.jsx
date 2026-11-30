@@ -9,6 +9,7 @@ import { useMapbox } from './hooks/useMapbox';
 import { treeService } from './services/treeService';
 import { calculateCO2 } from './utils/treeCO2Calc';
 
+import { PageHeader, Button } from '../../ui/nk';
 import TreeForm from './TreeForm';
 import TreeList from './TreeList';
 import BulkImportModal from './BulkImportModal';
@@ -331,138 +332,84 @@ Example Tree 3,Eucalyptus,2,-18.8750,47.5050,18.2,52.1,2022-11-30,`;
     }
   };
 
+  const forestName = forests.find(f => String(f.id) === String(selectedForest))?.name;
+  const startAddTree = () => {
+    setIsAddingTree(true);
+    setViewMode('map');
+    Swal.fire({ title: 'Click on the map', text: 'Click where the new tree stands to place it.', icon: 'info', timer: 3000 });
+  };
+  const segBtn = (active) =>
+    `inline-flex min-h-[36px] items-center gap-2 rounded-lg px-3.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
+      active ? 'bg-white text-emerald-800 shadow-sm ring-1 ring-slate-200' : 'text-slate-600 hover:text-slate-900'}`;
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-green-50 to-blue-50 p-6">
-      <div className="max-w-7xl mx-auto">
-        {/* Header */}
-        <div className="bg-white rounded-lg shadow-md p-6 mb-6">
-          <div className="flex items-center justify-between mb-6">
-            <div className="flex items-center gap-3">
-              <Trees className="w-10 h-10 text-green-600" />
-              <h1 className="text-3xl font-bold text-gray-800">Tree Management</h1>
-            </div>
-            <div className="flex gap-2">
-              <button
-                onClick={() => setShowSearch(true)}
-                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition flex items-center gap-2"
-              >
-                <Search className="w-5 h-5" />
-                Search
-              </button>
-              <button
-                onClick={handleExportTreePoints}
-                className="px-4 py-2 bg-cyan-600 text-white rounded-lg hover:bg-cyan-700 transition flex items-center gap-2"
-              >
-                <Download className="w-5 h-5" />
-                Export Points
-              </button>
-              <button
-                onClick={() => setShowCO2Report(true)}
-                disabled={selectedForest === 'all'}
-                title={selectedForest === 'all' ? 'Select a specific forest first' : ''}
-                className="px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700
-                           disabled:opacity-40 disabled:cursor-not-allowed transition flex items-center gap-2"
-              >
-                <Leaf className="w-5 h-5" />
-                CO2 Report
-              </button>
-              <button
-                onClick={() => setShowBulkImport(true)}
-                className="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition flex items-center gap-2"
-              >
-                <Upload className="w-5 h-5" />
-                Import CSV
-              </button>
-              <button
-                onClick={() => {
-                  setIsAddingTree(true);
-                  setViewMode('map');
-                  Swal.fire({
-                    title: 'Click on Map',
-                    text: 'Click on the map to place a new tree',
-                    icon: 'info',
-                    timer: 3000
-                  });
-                }}
-                className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition flex items-center gap-2"
-              >
-                <Plus className="w-5 h-5" />
-                Add Tree
-              </button>
-            </div>
+    <div>
+      <PageHeader icon={Trees} eyebrow="Forest" title="Trees"
+        subtitle="Individual trees, their growth and the CO₂ they store"
+        actions={<>
+          <Button variant="secondary" icon={Search} onClick={() => setShowSearch(true)}>Find a place</Button>
+          <Button variant="secondary" icon={Download} onClick={handleExportTreePoints}>Export points</Button>
+          <Button variant="secondary" icon={Upload} onClick={() => setShowBulkImport(true)}>Import CSV</Button>
+          <Button icon={Plus} onClick={startAddTree}>Add tree</Button>
+        </>} />
+
+      {stats && <div className="mb-4"><TreeStats stats={stats} totalTrees={totalTrees} /></div>}
+
+      {/* Contrôles : vue, forêt, rapport CO2 */}
+      <div className="mb-4 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div role="group" aria-label="View" className="inline-flex rounded-xl bg-slate-100 p-1">
+            <button type="button" aria-pressed={viewMode === 'map'} onClick={() => setViewMode('map')} className={segBtn(viewMode === 'map')}>
+              <MapIcon aria-hidden="true" className="h-4 w-4" /> Map
+            </button>
+            <button type="button" aria-pressed={viewMode === 'list'} onClick={() => setViewMode('list')} className={segBtn(viewMode === 'list')}>
+              <List aria-hidden="true" className="h-4 w-4" /> List
+            </button>
           </div>
-
-          {/* Stats */}
-          {stats && <TreeStats stats={stats} totalTrees={totalTrees} />}
-
-          {/* Controls */}
-          <div className="flex flex-wrap gap-4 items-center">
-            <div className="flex gap-2">
-              <button
-                onClick={() => setViewMode('map')}
-                className={`px-4 py-2 rounded-lg font-semibold transition ${viewMode === 'map'
-                  ? 'bg-green-600 text-white'
-                  : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-                  }`}
-              >
-                <MapIcon className="w-5 h-5 inline mr-2" />
-                Map View
-              </button>
-              <button
-                onClick={() => setViewMode('list')}
-                className={`px-4 py-2 rounded-lg font-semibold transition ${viewMode === 'list'
-                  ? 'bg-green-600 text-white'
-                  : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-                  }`}
-              >
-                <List className="w-5 h-5 inline mr-2" />
-                List View
-              </button>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <Filter className="w-5 h-5 text-gray-600" />
-              <select
-                value={selectedForest}
-                onChange={(e) => setSelectedForest(e.target.value)}
-                className="px-4 py-2 border border-gray-300 rounded-lg bg-white text-gray-800 focus:ring-2 focus:ring-green-500"
-              >
-                <option value="all">All Forests</option>
-                {forests.map(forest => (
-                  <option key={forest.id} value={forest.id}>
-                    {forest.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
+          <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
+            <Filter aria-hidden="true" className="h-4 w-4 text-slate-500" />
+            <span className="sr-only sm:not-sr-only">Forest</span>
+            <select value={selectedForest} onChange={(e) => setSelectedForest(e.target.value)}
+              className="h-10 min-w-[220px] rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none focus:ring-4 focus:ring-emerald-600/15">
+              <option value="all">All forests</option>
+              {forests.map(forest => <option key={forest.id} value={forest.id}>{forest.name}</option>)}
+            </select>
+          </label>
         </div>
-
-        {/* Main Content */}
-        <div className="bg-white rounded-lg shadow-md overflow-hidden">
-          <div
-            ref={mapContainer}
-            style={{
-              width: '100%',
-              height: '600px',
-              display: viewMode === 'map' ? 'block' : 'none'
-            }}
-          />
-
-          {viewMode === 'list' && (
-            <div className="p-6">
-              <TreeList
-                trees={trees}
-                onEdit={handleEditTree}
-                onDelete={handleDeleteTree}
-                onLocate={handleLocateTree}
-                currentPage={currentPage}
-                totalPages={totalPages}
-                onPageChange={setCurrentPage}
-              />
-            </div>
+        <div className="flex items-center gap-3">
+          {selectedForest === 'all' && (
+            <p className="text-xs text-slate-500">Choose a forest to get its CO₂ report.</p>
           )}
+          <Button variant="secondary" icon={Leaf} onClick={() => setShowCO2Report(true)} disabled={selectedForest === 'all'}
+            title={selectedForest === 'all' ? 'Select a specific forest first' : `CO₂ report for ${forestName || 'this forest'}`}>
+            CO₂ report
+          </Button>
         </div>
+      </div>
+
+      {isAddingTree && viewMode === 'map' && (
+        <div role="status" className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-900">
+          <span>Click on the map to place the new tree.</span>
+          <button type="button" onClick={() => setIsAddingTree(false)} className="rounded-lg px-2 py-1 font-semibold hover:bg-emerald-100">Cancel</button>
+        </div>
+      )}
+
+      {/* Carte / liste */}
+      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div ref={mapContainer} className="h-[65vh] min-h-[420px] w-full"
+          style={{ display: viewMode === 'map' ? 'block' : 'none' }} />
+        {viewMode === 'list' && (
+          <TreeList
+            trees={trees}
+            onEdit={handleEditTree}
+            onDelete={handleDeleteTree}
+            onLocate={handleLocateTree}
+            currentPage={currentPage}
+            totalPages={totalPages}
+            totalTrees={totalTrees}
+            onPageChange={setCurrentPage}
+          />
+        )}
       </div>
 
       {/* Modals */}
