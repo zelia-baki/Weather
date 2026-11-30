@@ -83,6 +83,13 @@ const SoapResponseDisplay = ({ data, referenceNumber, verificationCode, showPrev
                 </div>
             )}
 
+            {/* Retrait (retract) : TRACES renvoie seulement un statut */}
+            {data.ddsStatus && !data.amendStatus && (
+                <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-medium text-slate-800">
+                    Statement withdrawn from TRACES{data.ddsStatus !== true ? ` (status: ${data.ddsStatus})` : ''}. It stays visible as “Withdrawn” in TRACES.
+                </div>
+            )}
+
             {/* ✅ Amendment */}
             {data.amendStatus && (
                 <div className="text-green-700 font-medium">

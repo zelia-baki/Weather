@@ -21,3 +21,10 @@ describe('TRACES response', () => {
     expect(screen.getByText('36 characters')).toBeInTheDocument();
   });
 });
+
+describe('TRACES response after a retract', () => {
+  it('says the statement was withdrawn instead of only showing the JSON', () => {
+    render(<SoapResponseDisplay data={{ status: 200, ddsStatus: 'WITHDRAWN', response: '<xml/>' }} />);
+    expect(screen.getByText(/Statement withdrawn from TRACES \(status: WITHDRAWN\)/)).toBeInTheDocument();
+  });
+});
