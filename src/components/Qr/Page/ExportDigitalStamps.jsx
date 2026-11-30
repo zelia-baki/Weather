@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import axiosInstance from "../../../axiosInstance";
-import StepIndicator from "../Component/StepIndicator";
+import StampWorkspace, { StampFormCard } from "../Component/StampWorkspace";
+import { AlertTriangle } from "lucide-react";
 import FormNavigation from "../Component/FormNavigation";
 import FormStep from "../Component/FormStep";
 import ReceiptPreview from "../Component/ReceiptPreview";
@@ -58,25 +59,8 @@ const ExportDigitalStamps = () => {
       .then(r => setCategory(r.data.categories || []))
       .catch(() => { });
   }, []);
-  // Ajouter ce useEffect après les autres useEffect existants
-  useEffect(() => {
-    if (!navigator.geolocation) return;
-
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const { latitude, longitude } = pos.coords;
-        setFormData(prev => ({
-          ...prev,
-          geolocation: `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`,
-        }));
-      },
-      (err) => {
-        console.warn("Géolocalisation refusée ou indisponible :", err.message);
-        // Le champ reste vide → l'utilisateur saisit manuellement
-      },
-      { enableHighAccuracy: true, timeout: 8000 }
-    );
-  }, []); // ← s'exécute une seule fois au montage 
+  // Géolocalisation : celle de la ferme choisie (handleFarmChange), plus la position du
+  // navigateur au chargement — elle donnait la position de l'agent, pas celle de la ferme.
 
   // Build form steps
   const formSteps = createExportFormSteps(
@@ -270,42 +254,33 @@ const ExportDigitalStamps = () => {
   };
 
   return (
-    <div className="bg-gradient-to-br from-blue-50 via-white to-indigo-50 min-h-screen py-8 light-panel">
-      <div className="container mx-auto px-4">
-
-        {/* Header */}
-        <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold text-blue-700 mb-1">
-            Digital Export Stamps
-          </h1>
-        </div>
-
-        <StepIndicator
-          currentStep={currentStep}
-          totalSteps={formSteps.length}
-          stepNames={exportStepNames}
+    <StampWorkspace type="export" title="Export stamps" stepNames={exportStepNames}
+      currentStep={currentStep} onStep={setCurrentStep} hasReceipt={!!qrData}
+      preview={
+        <ReceiptPreview
+          qrData={qrData}
+          onDownloadPDF={handleDownloadPDF}
+          isDownloading={isDownloading}
+          downloadError={downloadError}
+          traceHashes={traceHashes}
+          formData={formData}
+          farmBlocks={farmBlocks}
+          districts={districts}
+          formType="export"
         />
-
-        <div className="flex gap-8 max-w-7xl mx-auto">
-
-          {/* Form */}
-          <div className="w-1/2">
-            <div className="bg-white p-8 rounded-2xl shadow-lg">
-              <h2 className="text-xl font-semibold mb-6 text-blue-700">
-                {formSteps[currentStep]?.title}
-              </h2>
+      }>
+      <StampFormCard eyebrow={`Step ${currentStep + 1} of ${formSteps.length}`} title={formSteps[currentStep]?.title}>
 
               {error && (
-                <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-600 text-sm rounded-xl">
+                <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
                   {error}
                 </div>
               )}
 
               {/* Weight warning */}
               {weightMissing && (
-                <div className="flex items-start gap-3 bg-amber-50 border border-amber-300
-                                text-amber-800 rounded-xl px-4 py-3 mb-5 text-sm">
-                  <span className="text-lg mt-0.5">⚠️</span>
+                <div role="alert" className="mb-5 flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                  <AlertTriangle aria-hidden="true" size={18} className="mt-0.5 shrink-0 text-amber-600" />
                   <div>
                     <p className="font-semibold">Farm quantities not filled</p>
                     <p className="text-xs mt-0.5 text-amber-700">
@@ -316,7 +291,7 @@ const ExportDigitalStamps = () => {
                     <button
                       type="button"
                       onClick={() => setCurrentStep(0)}
-                      className="mt-2 text-xs font-semibold text-amber-800 underline hover:no-underline"
+                      className="mt-2 inline-flex min-h-[32px] items-center text-sm font-semibold text-amber-900 underline underline-offset-2 hover:no-underline"
                     >
                       ← Go back to Farm step
                     </button>
@@ -348,27 +323,8 @@ const ExportDigitalStamps = () => {
                 onSubmit={handleSubmit}
                 isStepValid={isStepValid()}
               />
-            </div>
-          </div>
-
-          {/* Receipt preview — unchanged */}
-          <div className="w-1/2">
-            <div className="sticky top-8">
-              <ReceiptPreview
-                qrData={qrData}
-                onDownloadPDF={handleDownloadPDF}
-                isDownloading={isDownloading}
-                downloadError={downloadError}
-                traceHashes={traceHashes}
-                formData={formData}
-                farmBlocks={farmBlocks}
-                formType="export"
-              />
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+      </StampFormCard>
+    </StampWorkspace>
   );
 };
 

@@ -15,7 +15,9 @@ const ReceiptPreview = ({
   formData   = null,
   farmBlocks = null,
   formType   = null,
+  districts  = [],   // pour afficher le nom du district au lieu de son id
 }) => {
+  const districtName = (id) => districts.find((d) => String(d.id) === String(id))?.name || id;
 
   // ── Tableau dynamique des fermes ──────────────────────────
   const farmsTable = React.useMemo(() => {
@@ -25,11 +27,11 @@ const ReceiptPreview = ({
         index:    i + 1,
         id:       formData[`farm_${i}_id`]      || "",
         phone:    formData[`farm_${i}_phone`]   || "",
-        district: formData[`farm_${i}_district`]|| "",
+        district: districtName(formData[`farm_${i}_district`] || ""),
         qty:      parseFloat(formData[`farm_${i}_qty`]) || 0,
       }))
       .filter((f) => f.id);
-  }, [formData, farmBlocks]);
+  }, [formData, farmBlocks, districts]);
 
   const totalQty = farmsTable.reduce((s, f) => s + f.qty, 0);
 
