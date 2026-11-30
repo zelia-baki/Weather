@@ -94,11 +94,16 @@ const SoapResponseDisplay = ({ data, referenceNumber, verificationCode, showPrev
             {/* ✅ Statement info */}
             {data.referenceNumber && (
                 <div>
+                    {/* Seulement les champs que TRACES a renvoyés (avant : « Invalid Date », « Operator: () ») */}
                     <p><strong>Reference Number:</strong> {data.referenceNumber}</p>
-                    <p><strong>Activity Type:</strong> {data.activityType}</p>
-                    <p><strong>Status:</strong> {data.status}</p>
-                    <p><strong>Status Date:</strong> {new Date(data.statusDate).toLocaleString()}</p>
-                    <p><strong>Operator:</strong> {data.operator?.name} ({data.operator?.country})</p>
+                    {data.verificationCode && <p><strong>Verification Code:</strong> {data.verificationCode}</p>}
+                    {data.activityType && <p><strong>Activity Type:</strong> {data.activityType}</p>}
+                    {data.status && <p><strong>Status:</strong> {data.status}</p>}
+                    {(() => { const t = Date.parse(data.statusDate || data.date); return isNaN(t) ? null
+                      : <p><strong>Status Date:</strong> {new Date(t).toLocaleString()}</p>; })()}
+                    {(data.operator?.name || data.operator?.country) && (
+                      <p><strong>Operator:</strong> {[data.operator?.name, data.operator?.country && `(${data.operator.country})`].filter(Boolean).join(' ')}</p>
+                    )}
                 </div>
             )}
 
