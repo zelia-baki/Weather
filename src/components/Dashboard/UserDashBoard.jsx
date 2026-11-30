@@ -1,6 +1,13 @@
 import React, { useEffect, useState } from "react";
 import * as turf from '@turf/turf';
 import axiosInstance from "../../axiosInstance";
+import { jwtDecode } from "jwt-decode";
+
+// Les liens vers /usermanager ne sont proposés qu'aux admins (is_admin).
+const tokenIsAdmin = () => {
+  try { return !!jwtDecode(localStorage.getItem("token") || "").sub?.is_admin; }
+  catch { return false; }
+};
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -342,7 +349,7 @@ export default function Dashboard() {
       legend: { position: "top" },
       tooltip: { callbacks: { label: (ctx) => `${ctx.dataset.label}: ${ctx.parsed.y}` } }
     },
-    onClick: () => window.location.href = redirectUrl,
+    onClick: () => { if (redirectUrl) window.location.href = redirectUrl; },
     scales: {
       x: { grid: { display: false }, ticks: { maxRotation: 45, minRotation: 45 } },
       y: { grid: { color: "#f0f0f0" }, title: { display: true, text: 'Analytics Value' } }
@@ -465,7 +472,7 @@ export default function Dashboard() {
 
           {/* Metric cards */}
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4 lg:gap-6 mb-6">
-            <MetricCard title="Total Users Assets" value={dynamicValues.reduce((a, b) => a + b, 0)} color="text-indigo-500" icon="👥" onClick={() => window.location.href = '/usermanager'} />
+            <MetricCard title="Total Users Assets" value={dynamicValues.reduce((a, b) => a + b, 0)} color="text-indigo-500" icon="👥" onClick={tokenIsAdmin() ? () => window.location.href = '/usermanager' : undefined} />
             <MetricCard title="Total Stores"        value={stores.length}               color="text-indigo-500"  icon="🏬" onClick={() => window.location.href = '/storeProductManager'} />
             <MetricCard title="Total Farmers"       value={farmerStats.totalFarmers}    color="text-emerald-500" icon="🌱" onClick={() => window.location.href = '/farmmanager'} />
             <MetricCard title="Total Forests"       value={forestStats.totalForests}    color="text-green-600"   icon="🌲" onClick={() => window.location.href = '/forestpage'} />
@@ -576,7 +583,7 @@ export default function Dashboard() {
 
             <div className="md:col-span-1">
               <ChartCard title="Users by Type" desc="Dynamic user distribution" className="h-full">
-                <div className="h-64 sm:h-80"><Bar data={barData} options={chartOptions("/usermanager")} /></div>
+                <div className="h-64 sm:h-80"><Bar data={barData} options={chartOptions(tokenIsAdmin() ? "/usermanager" : null)} /></div>
               </ChartCard>
             </div>
 

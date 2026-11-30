@@ -279,7 +279,10 @@ const UserTypeRoute = ({ children, allowedRoles, requireWbii = false, requirePer
     }
 
     // ── Vérification du rôle ─────────────────────────────────────────────────
-    if (isAdmin || allowedRoles.includes(userType)) return children;
+    // ROLES.ADMIN / WAREHOUSE (['admin']) : seul le flag is_admin compte ; un
+    // user_type 'admin' sans is_admin ne doit pas ouvrir les pages d'administration.
+    const adminRoute = allowedRoles.length === 1 && allowedRoles[0] === 'admin';
+    if (isAdmin || (!adminRoute && allowedRoles.includes(userType))) return children;
 
     return (
       <AccessDeniedScreen
@@ -391,12 +394,12 @@ const layoutRoutes = [
   { path: '/imagery/forest/:forestId', component: <ImageryDashboard entityType="forest" />, roles: ROLES.FOREST, permission: 'imagery' },
 
   // Users
-  { path: '/createUsers', component: <CreateUsers />, roles: ROLES.ALL },
-  { path: '/usermanager', component: <UserManagement />, roles: ROLES.ALL },
-  { path: '/agentexport', component: <AgentExport />, roles: ROLES.ADMIN },
+  { path: '/createUsers', component: <CreateUsers />, roles: ROLES.ADMIN, adminOnly: true },
+  { path: '/usermanager', component: <UserManagement />, roles: ROLES.ADMIN, adminOnly: true },
+  { path: '/agentexport', component: <AgentExport />, roles: ROLES.ADMIN, adminOnly: true },
 
   // Blog
-  { path: '/blogadmin', component: <BlogAdmin />, roles: ROLES.ALL },
+  { path: '/blogadmin', component: <BlogAdmin />, roles: ROLES.ADMIN, adminOnly: true },
   { path: '/blogpublic', component: <BlogPublic />, roles: ROLES.ALL },
 
   // Category
