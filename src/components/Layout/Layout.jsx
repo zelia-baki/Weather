@@ -25,7 +25,7 @@ const ROLE_META = {
 // ─── Nav menu definitions ─────────────────────────────────────
 // permissions: JSON object from JWT (sub.permissions), e.g.:
 // { farmergroup: true, store: true, weather_dashboard: true, water_advisory: false, sentinel: true, ... }
-const buildMenus = (isAdmin, role, permissions = {}) => {
+const buildMenus = (isAdmin, role, permissions = {}, hasWbii = false) => {
   const isFarmer = isAdmin || role === "farmer";
   const isForest = isAdmin || role === "forest";
   const isAll    = isAdmin || ["weather", "farmer", "forest"].includes(role);
@@ -126,7 +126,7 @@ const buildMenus = (isAdmin, role, permissions = {}) => {
         ...(weatherPerms.water_advisory ? [
           { label: "Water Advisory",  href: "/wateradvisory",     Icon: MdOutlineWaterDrop },
         ] : []),
-        { label: "Location Advisory", href: "/locationadvisory",  Icon: RiMapPinLine },
+        ...(isAdmin ? [{ label: "Location Advisory", href: "/locationadvisory",  Icon: RiMapPinLine }] : []),
       ],
     },
     {
@@ -134,8 +134,8 @@ const buildMenus = (isAdmin, role, permissions = {}) => {
       show: isAll,
       items: [
         { label: "Dashboard",      href: "/userDash",      Icon: MdDashboard },
-        { label: "WBII Dashboard", href: "/wbiidashboard", Icon: TbChartBar },
-        { label: "Admin Blog",     href: "/blogadmin",     Icon: FaFileContract },
+        ...(isAdmin || hasWbii ? [{ label: "WBII Dashboard", href: "/wbiidashboard", Icon: TbChartBar }] : []),
+        ...(isAdmin ? [{ label: "Admin Blog", href: "/blogadmin", Icon: FaFileContract }] : []),
         { label: "Public Blog",    href: "/blogpublic",    Icon: FaFileContract },
       ],
     },
@@ -265,6 +265,7 @@ const Layout = ({ children }) => {
   const [userRole,       setUserRole]       = useState(null);
   const [isAdmin,        setIsAdmin]        = useState(false);
   const [permissions,    setPermissions]    = useState({});
+  const [hasWbii,        setHasWbii]        = useState(false);
   const [openMenu,       setOpenMenu]       = useState(null);
   const [mobileOpen,     setMobileOpen]     = useState(false);
   const [mobileExpanded, setMobileExpanded] = useState(null);
@@ -278,6 +279,7 @@ const Layout = ({ children }) => {
         setUserRole(decoded.sub?.user_type || "");
         setIsAdmin(decoded.sub?.is_admin   || false);
         setPermissions(decoded.sub?.permissions || {});
+        setHasWbii(!!decoded.sub?.has_access_wbii);
       } catch {
         localStorage.removeItem("token");
       }
@@ -285,8 +287,8 @@ const Layout = ({ children }) => {
   }, []);
 
   const menus = useMemo(
-    () => buildMenus(isAdmin, userRole, permissions),
-    [isAdmin, userRole, permissions]
+    () => buildMenus(isAdmin, userRole, permissions, hasWbii),
+    [isAdmin, userRole, permissions, hasWbii]
   );
 
   const handleEnter = (id) => {
