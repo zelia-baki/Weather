@@ -42,7 +42,6 @@ const buildMenus = (isAdmin, role, permissions = {}, hasWbii = false) => {
     Object.values(weatherPerms).some(Boolean);
 
   // ── Farm modular permissions ────────────────────────────────
-  const hasFarmergroup = isAdmin || !!permissions.farmergroup;
   const hasStore        = isAdmin || !!permissions.store;
   const hasEudrDds      = isAdmin || !!permissions.eudr_dds;
 
@@ -60,7 +59,7 @@ const buildMenus = (isAdmin, role, permissions = {}, hasWbii = false) => {
       id: "farm", label: "Farm", Icon: GiFarmer,
       show: isFarmer,
       items: [
-        ...(hasFarmergroup ? [{ label: "Farmer Group", href: "/farmergroup", Icon: GiFarmer }] : []),
+        // Farmer Group : les coopératives se gèrent dans Farm Manager (outil « Cooperatives »)
         { label: "Farm Manager",  href: "/farmmanager",         Icon: RiPlantLine },
         // Crop : variétés, grades, catégories, codes HS, Kc et irrigation se gèrent dans la page Crops
         { label: "Crop",          href: "/cropmanage",          Icon: GiWheat },

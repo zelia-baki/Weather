@@ -63,10 +63,9 @@ import Threemonth from './components/Graph/Cgdthree.jsx';
 
 // ─── Farm ─────────────────────────────────────────────────────────────────────
 import FarmManager from './components/Farm/FarmManager.jsx';
-import FarmDataManager from './components/Farm/FarmDataManager.jsx';
+import FarmDataRedirect from './components/Farm/FarmDataRedirect.jsx';
 import Create from './components/Farm/Create.jsx';
 import Farmdata from './components/Farm/Farmdata.jsx';
-import FarmerGroupManager from './components/Farmergroup/FarmerGroup.jsx';
 
 // ─── Crops ────────────────────────────────────────────────────────────────────
 import Tabcrop from './components/crop/tabcrop.jsx';
@@ -328,10 +327,11 @@ const layoutRoutes = [
 
   // ── Farm ─────────────────────────────────────────────────────────────────
   { path: '/farmmanager', component: <FarmManager />, roles: ROLES.FARM },
-  { path: '/farmdatamanager', component: <FarmDataManager />, roles: ROLES.FARM },
+  { path: '/farmdatamanager', component: <FarmDataRedirect />, roles: ROLES.FARM },   // intégré à Farms (onglet Data)
   { path: '/createfarm', component: <Create />, roles: ROLES.FARM },
   { path: '/farmdata', component: <Farmdata />, roles: ROLES.FARM },
-  { path: '/farmergroup', component: <FarmerGroupManager />, roles: ROLES.FARM, permission: 'farmergroup' },
+  // Coopératives intégrées à Farm Manager (?view=groups) ; l'ancienne adresse y mène
+  { path: '/farmergroup', component: <Navigate replace to="/farmmanager?view=groups" />, roles: ROLES.FARM, permission: 'farmergroup' },
   { path: '/tabcrop', component: <Tabcrop />, roles: ROLES.FARM },
   { path: '/cropmanage', component: <CropManager />, roles: ROLES.FARM },   // page Crops : cartes + propriétés (variétés, grades, HS, Kc, irrigation)
   { path: '/cropmanager', component: <CropManager />, roles: ROLES.FARM },

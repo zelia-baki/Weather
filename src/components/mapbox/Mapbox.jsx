@@ -188,11 +188,12 @@ const NumInput = ({ label, value, onChange, placeholder }) => (
 // ─────────────────────────────────────────────────────────────────────────────
 // MAIN COMPONENT
 // ─────────────────────────────────────────────────────────────────────────────
-const MapboxExample = () => {
+// Props facultatives : pour l'afficher dans une autre page (ex. détail d'une ferme dans Farms)
+const MapboxExample = ({ ownerId, ownerType, geolocation: geoProp, height } = {}) => {
   const location    = useLocation();
-  const owner_id    = location.state?.owner_id;
-  const owner_type  = location.state?.owner_type;
-  const geolocation = location.state?.geolocation;
+  const owner_id    = ownerId ?? location.state?.owner_id;
+  const owner_type  = ownerType ?? location.state?.owner_type;
+  const geolocation = geoProp ?? location.state?.geolocation;
 
   let longitude = "32.5825";
   let latitude  = "0.3476";
@@ -428,7 +429,7 @@ const MapboxExample = () => {
         .sc::-webkit-scrollbar-thumb{background:rgba(34,197,94,.25);border-radius:4px}
       `}</style>
 
-      <div style={{ position: "relative", width: "100%", height: "100vh" }}>
+      <div style={{ position: "relative", width: "100%", height: height || "100vh" }}>
 
         {/* Map */}
         <div ref={mapContainerRef} style={{ position: "absolute", inset: 0 }}/>

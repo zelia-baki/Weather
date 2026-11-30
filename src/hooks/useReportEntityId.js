@@ -5,13 +5,14 @@ import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 // perdu au rechargement : la page retombait alors sur l'id par défaut (rapport
 // d'une autre ferme/forêt). On recopie l'id dans l'URL (?farmId=…) pour qu'un
 // rechargement ou un lien partagé ouvre le même rapport.
-export default function useReportEntityId(name, fallback) {
+// override : id passé en prop (rapport affiché dans une autre page) → prioritaire, pas de recopie dans l'URL
+export default function useReportEntityId(name, fallback, override) {
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
-  const fromState = location.state?.[name];
-  const id = fromState ?? searchParams.get(name) ?? fallback;
+  const fromState = override == null ? location.state?.[name] : undefined;
+  const id = override ?? fromState ?? searchParams.get(name) ?? fallback;
 
   useEffect(() => {
     if (fromState != null && searchParams.get(name) !== String(fromState)) {
