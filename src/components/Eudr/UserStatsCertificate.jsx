@@ -3,11 +3,12 @@ import { useLocation, useNavigate } from "react-router-dom";
 import axiosInstance from "../../axiosInstance";
 import html2pdf from "html2pdf.js";
 
-const UserStatsCertificate = () => {
+// certificateType / embedded : pour l'afficher dans la page Farms (outils EUDR)
+const UserStatsCertificate = ({ certificateType: certProp, embedded = false } = {}) => {
     const location = useLocation();
     const navigate = useNavigate();
     const userId          = location.state?.userId          || null;
-    const certificateType = location.state?.certificateType || "all";
+    const certificateType = certProp || location.state?.certificateType || "all";
 
     const [stats,          setStats]          = useState(null);
     const [areaStats,      setAreaStats]      = useState([]);
@@ -45,7 +46,7 @@ const UserStatsCertificate = () => {
                 setLoading(true);
                 setError(null);
 
-                if (!location.state) {
+                if (!location.state && !certProp) {
                     setError("No certificate data provided. Please access this page from the EUDR section.");
                     setLoading(false);
                     return;
@@ -288,7 +289,7 @@ const UserStatsCertificate = () => {
     // Loading state
     // ─────────────────────────────────────────────────────────────────────────
     if (loading || areaLoading) return (
-        <div className="flex items-center justify-center min-h-screen bg-gray-100">
+        <div className={`flex items-center justify-center ${embedded ? "py-16" : "min-h-screen bg-gray-100"}`}>
             <div className="text-center">
                 <div className="animate-spin rounded-full h-16 w-16 border-b-4 border-blue-600 mx-auto mb-4" />
                 <p className="text-gray-600 text-lg">Loading certificate data…</p>
@@ -300,7 +301,7 @@ const UserStatsCertificate = () => {
     // Error state
     // ─────────────────────────────────────────────────────────────────────────
     if (error || !stats) return (
-        <div className="flex items-center justify-center min-h-screen bg-gray-100">
+        <div className={`flex items-center justify-center ${embedded ? "py-16" : "min-h-screen bg-gray-100"}`}>
             <div className="bg-white p-8 rounded-2xl shadow-lg max-w-md text-center">
                 <div className="text-5xl mb-4">📄</div>
                 <h2 className="text-xl font-bold text-gray-800 mb-2">
@@ -420,7 +421,7 @@ const UserStatsCertificate = () => {
     // Render
     // ─────────────────────────────────────────────────────────────────────────
     return (
-        <div className="min-h-screen bg-gray-100 py-8 print:bg-white">
+        <div className={`${embedded ? "py-2" : "min-h-screen bg-gray-100 py-8"} print:bg-white`}>
             <style>{`
                 @page { size: A4 portrait; margin: 0; }
                 @media print {
@@ -457,12 +458,14 @@ const UserStatsCertificate = () => {
 
             {/* ── Boutons d'action ── */}
             <div className="no-print max-w-4xl mx-auto mb-4 flex flex-wrap gap-3 justify-center">
-                <button
-                    onClick={() => navigate(-1)}
-                    className="bg-gray-600 text-white px-6 py-3 rounded-lg hover:bg-gray-700 transition"
-                >
-                    Back
-                </button>
+                {!embedded && (
+                    <button
+                        onClick={() => navigate(-1)}
+                        className="bg-gray-600 text-white px-6 py-3 rounded-lg hover:bg-gray-700 transition"
+                    >
+                        Back
+                    </button>
+                )}
                 <button
                     onClick={() => window.print()}
                     className="bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700 transition"

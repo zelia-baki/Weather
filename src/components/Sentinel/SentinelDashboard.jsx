@@ -30,12 +30,12 @@ import ForestAreaChangePanel from "./panels/ForestAreaChangePanel";
 
 
 
-export default function SentinelDashboard({ entityType = 'farm', mode = 'account', geojson = null, phone = null, initialData = null, farmInfo = null }) {
+export default function SentinelDashboard({ entityType = 'farm', mode = 'account', geojson = null, phone = null, initialData = null, farmInfo = null, entityId: entityIdProp = null }) {
   const params = useParams();
   const location = useLocation();
   const isGuest = mode === 'guest';
 
-  const rawId = params.farmId || params.forestId || location.state?.farmId || location.state?.forestId || null;
+  const rawId = entityIdProp || params.farmId || params.forestId || location.state?.farmId || location.state?.forestId || null;
   const entityId = (rawId && rawId !== 'undefined' && rawId !== 'null') ? String(rawId).trim() : null;
   const type = isGuest ? 'farm' : (entityType || (params.forestId ? 'forest' : 'farm'));
 

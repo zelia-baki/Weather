@@ -4,7 +4,7 @@ import Swal from 'sweetalert2';
 import { jwtDecode } from 'jwt-decode';
 import {
   Users, Plus, Edit2, Trash2, Search, X, AlertTriangle,
-  Loader2, Check, ChevronLeft, ChevronRight, Lightbulb, UserCog, Tractor,
+  Loader2, Check, ChevronLeft, ChevronRight, Lightbulb, UserCog, Tractor, Sprout,
 } from 'lucide-react';
 import { PageHeader, Button, RowActions, Pagination, SearchField, EmptyState, formatNumber } from '../ui/nk';
 
@@ -36,7 +36,13 @@ const Field = ({ label, required, error, children }) => (
   </div>
 );
 
-const FarmerGroupManager = () => {
+/**
+ * Coopératives (farmer groups).
+ * embedded    : affiché au milieu de la page Farms (en-tête compact, sans titre de page)
+ * onOpenGroup : (group) => void — bouton « Farms » qui ouvre les fermes de la coopérative
+ * onChanged   : appelé après une création / modification / suppression (rafraîchir les filtres)
+ */
+const FarmerGroupManager = ({ embedded = false, onOpenGroup, onChanged } = {}) => {
   const [groups,      setGroups]      = useState([]);
   const [formData,    setFormData]    = useState(EMPTY_FORM);
   const [formErrors,  setFormErrors]  = useState({});
@@ -49,10 +55,13 @@ const FarmerGroupManager = () => {
   const [perPage,     setPerPage]     = useState(25);
   const [loading,     setLoading]     = useState(true);
 
+  const changedRef = React.useRef(onChanged);
+  changedRef.current = onChanged;
   const fetchGroups = useCallback(async () => {
     try {
       const r = await axiosInstance.get('/api/farmergroup/');
       setGroups(r.data ?? []);
+      changedRef.current?.();
     } catch { setGlobalError('Error fetching farmer groups.'); }
     finally { setLoading(false); }
   }, []);
@@ -163,11 +172,22 @@ const FarmerGroupManager = () => {
 
   return (
     <div className="light-panel">
-      <PageHeader icon={Users} eyebrow="Farm" title="Cooperatives"
-        subtitle={search
-          ? `${formatNumber(filtered.length)} result${filtered.length !== 1 ? 's' : ''} for "${search}"`
-          : `${formatNumber(groups.length)} farmer groups registered`}
-        actions={<Button icon={Plus} onClick={openCreate}>New cooperative</Button>} />
+      {embedded ? (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm text-slate-600">
+            {search
+              ? `${formatNumber(filtered.length)} result${filtered.length !== 1 ? 's' : ''} for "${search}"`
+              : `${formatNumber(groups.length)} cooperatives (farmer groups)`}
+          </p>
+          <Button icon={Plus} onClick={openCreate}>New cooperative</Button>
+        </div>
+      ) : (
+        <PageHeader icon={Users} eyebrow="Farm" title="Cooperatives"
+          subtitle={search
+            ? `${formatNumber(filtered.length)} result${filtered.length !== 1 ? 's' : ''} for "${search}"`
+            : `${formatNumber(groups.length)} farmer groups registered`}
+          actions={<Button icon={Plus} onClick={openCreate}>New cooperative</Button>} />
+      )}
 
       <div className="mb-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <SearchField id="group-search" value={search} onChange={handleSearchChange}
@@ -226,7 +246,10 @@ const FarmerGroupManager = () => {
                   )}
                   <td className="text-right">
                     <RowActions label={`More actions for ${fg.name}`}
-                      primary={isAdmin ? [{ icon: UserCog, label: 'Assign', onClick: () => handleAssign(fg) }] : []}
+                      primary={[
+                        ...(onOpenGroup ? [{ icon: Sprout, label: 'Farms', onClick: () => onOpenGroup(fg) }] : []),
+                        ...(isAdmin ? [{ icon: UserCog, label: 'Assign', onClick: () => handleAssign(fg) }] : []),
+                      ]}
                       menu={groupMenu(fg)} />
                   </td>
                 </tr>
@@ -247,7 +270,10 @@ const FarmerGroupManager = () => {
                 )}
                 <div className="mt-3">
                   <RowActions label={`More actions for ${fg.name}`}
-                    primary={isAdmin ? [{ icon: UserCog, label: 'Assign', onClick: () => handleAssign(fg) }] : []}
+                    primary={[
+                      ...(onOpenGroup ? [{ icon: Sprout, label: 'Farms', onClick: () => onOpenGroup(fg) }] : []),
+                      ...(isAdmin ? [{ icon: UserCog, label: 'Assign', onClick: () => handleAssign(fg) }] : []),
+                    ]}
                     menu={groupMenu(fg)} />
                 </div>
               </li>
