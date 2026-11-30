@@ -25,7 +25,7 @@ import {
   DEFAULT_ACTIVITY_TYPES, EU_COUNTRIES, QUALIFIERS, OPERATOR, EMPTY_FORM, hsDigits, hsOptions,
   supplementaryRule, SUPPLEMENTARY_HINT, parseGeojson, plotCounts, missingByStep, formFromHistory,
 } from './dds/ddsRules';
-import { HistoryView, LookupView, VerifyView, ConnectionView, DdsSummary, DdsHelper, StepHelp } from './dds/ddsViews';
+import { HistoryView, LookupView, VerifyView, ConnectionView, DdsSummary, DdsHelper, StepHelp, StatementDetails } from './dds/ddsViews';
 
 const STEP_NAMES = ['Statement', 'Goods', 'Producers & plots', 'Review & submit'];
 const isAdminToken = () => {
@@ -77,6 +77,7 @@ const EUDRManager = () => {
   const [lookupKindSel, setLookupKindSel] = useState('ref');
   const [lookupResult, setLookupResult] = useState(null);
   const [lookupError, setLookupError] = useState(null);
+  const [selectedId, setSelectedId] = useState(null);   // DDS choisie dans l'historique
 
   useEffect(() => {
     axiosInstance.get('/api/pays/').then((r) => setCountries(r.data.pays || [])).catch(() => {});
@@ -226,6 +227,7 @@ const EUDRManager = () => {
     else setMode('geojson');
   };
   const checkInTraces = async (row) => {
+    setSelectedId(row.id);
     setBusyId(row.dds_identifier);
     await run('byDds', () => axiosInstance.get(`/api/eudr/info/by-dds-id/${encodeURIComponent(row.dds_identifier)}`));
     setBusyId(''); loadHistory();
@@ -274,7 +276,7 @@ const EUDRManager = () => {
   return (
     <>
       <StampWorkspace type={view} title={titles[view]} eyebrow="EUDR · DDS" icon={FileText}
-        navTitle="Due diligence" navIcon={ListChecks} navItems={navItems} storageKey="nk_dds" previewTitle={view === 'lookup' || view === 'verify' ? 'Help' : 'Summary'}
+        navTitle="Due diligence" navIcon={ListChecks} navItems={navItems} storageKey="nk_dds" previewTitle={view === 'lookup' || view === 'verify' ? 'Help' : view === 'history' ? 'Details' : 'Summary'}
         subtitle={view === 'new' ? `Step ${step + 1} of 4 · ${STEP_NAMES[step]}${amendId ? ` · amending ${amendId.slice(0, 8)}…` : ''}` : 'EU Regulation 2023/1115 — statements in TRACES'}
         stepNames={view === 'new' ? STEP_NAMES : []} currentStep={step} onStep={setStep} hasReceipt={!!response}
         panelExtra={view === 'new' && (
@@ -282,7 +284,11 @@ const EUDRManager = () => {
             <Button variant="secondary" icon={X} className="w-full" onClick={newStatement}>Start over</Button>
           </div>
         )}
-        preview={view === 'lookup' || view === 'verify' ? (
+        preview={view === 'history' ? (
+          <StatementDetails row={(history || []).find((r) => r.id === selectedId)} response={response} onClearResponse={() => setResponse(null)}
+            busy={!!busyId} onCheck={checkInTraces} onAmend={(r) => loadIntoForm(r, true)} onDuplicate={(r) => loadIntoForm(r, false)}
+            onVerify={verifyFromRow} onRetract={retract} />
+        ) : view === 'lookup' || view === 'verify' ? (
           <DdsHelper view={view} history={history} onPick={(p) => {
             if (view === 'verify') { setVerifyRef(p.reference); setVerifyCode(p.code); }
             else { setLookupQuery(p.query); setLookupKindSel(p.kind); searchTraces(p.query, p.kind); }
@@ -299,7 +305,7 @@ const EUDRManager = () => {
         {view === 'history' && (
           <HistoryView rows={history} loading={history === null} error={historyError} busyId={busyId} onRefreshList={loadHistory}
             onCheck={checkInTraces} onAmend={(r) => loadIntoForm(r, true)} onDuplicate={(r) => loadIntoForm(r, false)}
-            onRetract={retract} onVerify={verifyFromRow} />
+            onRetract={retract} onVerify={verifyFromRow} selectedId={selectedId} onSelect={(r) => setSelectedId(r.id)} />
         )}
         {view === 'lookup' && (
           <LookupView query={lookupQuery} onQuery={setLookupQuery} kind={lookupKindSel} onKind={setLookupKindSel}

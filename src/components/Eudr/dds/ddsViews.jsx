@@ -1,9 +1,9 @@
 // Vues « outils » de la page DDS (colonne du milieu) : historique, recherche dans
 // TRACES, vérification d'une DDS, connexion TRACES (admin), et le résumé de droite.
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Search, RefreshCw, Trash2, Copy, PencilLine, FilePlus2, Loader2, CheckCircle2, XCircle,
-  ShieldCheck, Fingerprint, Hash, Eye, FileSearch, CircleHelp, Layers, MapPin, Scale, Globe2,
+  ShieldCheck, Fingerprint, Hash, Eye, FileSearch, CircleHelp, Layers, MapPin, Scale, Globe2, ChevronDown, History,
 } from 'lucide-react';
 import { RowActions, EmptyState, SearchField, Button } from '../../ui/nk';
 import InputField from '../../Qr/Component/InputField';
@@ -11,6 +11,32 @@ import SoapResponseDisplay from '../SoapResponseDisplay';
 import { STATUS_TONE, hsDigits, plotCounts, isDdsId, lookupKind, STEP_HELP } from './ddsRules';
 
 const card = 'rounded-2xl border border-slate-200 bg-white p-5 shadow-sm';
+
+/**
+ * Bloc du panneau de droite qui se déroule / s'enroule sur son titre (état mémorisé par bloc,
+ * comme les sections du panneau gauche). actions : boutons à côté du titre (restent visibles).
+ */
+export const CollapsibleCard = ({ id, title, icon: Icon, badge, actions, tone = 'white', defaultOpen = true, children }) => {
+  const key = `nk_dds_card_${id}`;
+  const [open, setOpen] = useState(() => { const v = localStorage.getItem(key); return v == null ? defaultOpen : v === '1'; });
+  useEffect(() => { localStorage.setItem(key, open ? '1' : '0'); }, [key, open]);
+  const sky = tone === 'sky';
+  return (
+    <section className={`rounded-2xl border shadow-sm ${sky ? 'border-sky-200 bg-sky-50/60' : 'border-slate-200 bg-white'}`}>
+      <div className="flex items-center gap-1 pr-2">
+        <button type="button" aria-expanded={open} aria-controls={`${key}-body`} onClick={() => setOpen((o) => !o)}
+          className={`flex min-h-[44px] flex-1 items-center gap-2 rounded-2xl px-4 text-left text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${sky ? 'text-sky-950' : 'text-slate-900'}`}>
+          {Icon && <Icon aria-hidden="true" size={15} className={sky ? '' : 'text-emerald-700'} />}
+          <span className="flex-1">{title}</span>
+          {badge}
+          <ChevronDown aria-hidden="true" size={16} className={`shrink-0 text-slate-500 transition-transform duration-200 motion-reduce:transition-none ${open ? '' : '-rotate-90'}`} />
+        </button>
+        {actions}
+      </div>
+      {open && <div id={`${key}-body`} className="px-4 pb-4">{children}</div>}
+    </section>
+  );
+};
 const fmtDate = (d) => { const t = Date.parse(d); return isNaN(t) ? '—' : new Date(t).toISOString().slice(0, 10); };
 
 export const StatusBadge = ({ status }) => (
@@ -33,7 +59,7 @@ export const CopyButton = ({ value, label = 'Copy' }) => {
 };
 
 // ── Historique ────────────────────────────────────────────────────────────────
-export const HistoryView = ({ rows, loading, error, busyId, onRefreshList, onCheck, onAmend, onDuplicate, onRetract, onVerify }) => {
+export const HistoryView = ({ rows, loading, error, busyId, onRefreshList, onCheck, onAmend, onDuplicate, onRetract, onVerify, selectedId, onSelect }) => {
   const [q, setQ] = useState('');
   const shown = useMemo(() => {
     const t = q.trim().toLowerCase();
@@ -66,7 +92,13 @@ export const HistoryView = ({ rows, loading, error, busyId, onRefreshList, onChe
             try { producers = JSON.parse(r.producers_json || '[]') || []; } catch { producers = []; }
             const busy = busyId === r.dds_identifier;
             return (
-              <li key={r.id} className={`${card} !p-4`} aria-busy={busy}>
+              // Cliquer une DDS affiche tous ses détails à droite (sans changer de page)
+              <li key={r.id} aria-busy={busy} tabIndex={0} aria-current={selectedId === r.id ? 'true' : undefined}
+                aria-label={`${r.internal_reference_number} — show details`}
+                onClick={(e) => { if (!e.target.closest('button,a,[role="menu"]')) onSelect?.(r); }}
+                onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) onSelect?.(r); }}
+                className={`${card} !p-4 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
+                  selectedId === r.id ? 'border-emerald-500 ring-1 ring-emerald-500' : 'hover:border-slate-300'}`}>
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
@@ -249,14 +281,13 @@ export const DdsHelper = ({ view, history, onPick }) => {
       ['DDS identifier', 'The 36-character code TRACES returns after a submission. Copy it from My statements or from the submission result.']];
   return (
     <div className="space-y-4">
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900"><CircleHelp aria-hidden="true" size={15} className="text-emerald-700" /> Where to find {view === 'verify' ? 'these codes' : 'what to type'}</h3>
-        <dl className="mt-2 space-y-2 text-sm">
+      <CollapsibleCard id={`${view}-guide`} icon={CircleHelp} title={`Where to find ${view === 'verify' ? 'these codes' : 'what to type'}`}>
+        <dl className="space-y-2 text-sm">
           {guide.map(([t, d]) => <div key={t}><dt className="font-medium text-slate-800">{t}</dt><dd className="text-slate-600">{d}</dd></div>)}
         </dl>
-      </div>
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <h3 className="text-sm font-semibold text-slate-900">{view === 'verify' ? 'Use one of your statements' : 'Search one of your statements'}</h3>
+      </CollapsibleCard>
+      <CollapsibleCard id={`${view}-mine`} icon={FileSearch} title={view === 'verify' ? 'Use one of your statements' : 'Search one of your statements'}
+        badge={history && <span className="rounded-full bg-slate-100 px-2 text-xs font-semibold text-slate-700 tabular-nums">{rows.length}</span>}>
         <input aria-label="Filter your statements" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter…"
           className="mt-2 block w-full min-h-[40px] rounded-xl border border-slate-300 px-3 text-sm focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/30" />
         {history === null ? <p className="mt-3 text-sm text-slate-500">Loading…</p>
@@ -292,7 +323,7 @@ export const DdsHelper = ({ view, history, onPick }) => {
                 ))}
               </ul>
             )}
-      </div>
+      </CollapsibleCard>
     </div>
   );
 };
@@ -302,10 +333,9 @@ export const StepHelp = ({ step }) => {
   const h = STEP_HELP[step];
   if (!h) return null;
   return (
-    <div className="rounded-2xl border border-sky-200 bg-sky-50/60 p-4">
-      <h3 className="flex items-center gap-2 text-sm font-semibold text-sky-950"><CircleHelp aria-hidden="true" size={15} /> {h.title}</h3>
-      <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm text-sky-950/90">{h.points.map((p) => <li key={p}>{p}</li>)}</ul>
-    </div>
+    <CollapsibleCard id="step-help" tone="sky" icon={CircleHelp} title={h.title}>
+      <ul className="list-disc space-y-1.5 pl-5 text-sm text-sky-950/90">{h.points.map((p) => <li key={p}>{p}</li>)}</ul>
+    </CollapsibleCard>
   );
 };
 
@@ -379,6 +409,95 @@ export const ConnectionView = ({ data, loading, onCheck }) => {
 };
 
 // ── Panneau de droite : résumé de la DDS en cours + dernière réponse TRACES ────
+const ListIcon = Layers;
+
+/** Panneau de droite de l'historique : tout ce qu'on sait d'une DDS, avec ses actions */
+export const StatementDetails = ({ row, response, onClearResponse, busy, onCheck, onAmend, onDuplicate, onVerify, onRetract }) => {
+  let producers = [];
+  try { producers = JSON.parse(row?.producers_json || '[]') || []; } catch { producers = []; }
+  const responseCard = response && (
+    <CollapsibleCard id="response" icon={FileSearch} title="TRACES response"
+      actions={<button type="button" onClick={onClearResponse} aria-label="Close the response"
+        className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900"><XCircle aria-hidden="true" size={16} /></button>}>
+      <div className="text-sm"><SoapResponseDisplay data={response} /></div>
+    </CollapsibleCard>
+  );
+  if (!row) {
+    return (
+      <div className="space-y-4">
+        {responseCard}
+        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-600">
+          <FileSearch aria-hidden="true" size={22} className="mx-auto mb-2 text-slate-400" />
+          Click a statement to see everything about it here: codes for your buyer, goods, producers and actions.
+        </div>
+      </div>
+    );
+  }
+  const Item = ({ k, v, mono, copy }) => (
+    <div className="min-w-0"><dt className="text-xs font-medium text-slate-500">{k}</dt>
+      <dd className={`flex items-center gap-1 text-sm text-slate-900 ${mono ? 'font-mono text-xs' : ''}`}>
+        <span className="min-w-0 break-all">{v || <span className="font-sans text-slate-400">—</span>}</span>{copy && v && <CopyButton value={v} label={`Copy ${k}`} />}
+      </dd></div>
+  );
+  return (
+    <div className="space-y-4">
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-base font-semibold text-slate-900">{row.internal_reference_number}</p><StatusBadge status={row.status} />
+          {busy && <Loader2 aria-label="Working" size={14} className="animate-spin text-emerald-700" />}
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button variant="secondary" icon={RefreshCw} onClick={() => onCheck(row)} disabled={busy}>Check in TRACES</Button>
+          <Button variant="secondary" icon={PencilLine} onClick={() => onAmend(row)}>Amend</Button>
+          <Button variant="secondary" icon={FilePlus2} onClick={() => onDuplicate(row)}>Duplicate</Button>
+          {row.reference_number && row.verification_code && <Button variant="secondary" icon={Eye} onClick={() => onVerify(row)}>Verify</Button>}
+          <Button variant="secondary" icon={Trash2} onClick={() => onRetract(row)} className="!text-red-700">Retract</Button>
+        </div>
+      </div>
+      {responseCard}
+      <CollapsibleCard id="details-codes" icon={ShieldCheck} title="Codes for your buyer">
+        <p className="mb-2 text-xs text-slate-600">Give the reference number and verification code to your buyer: they need them for their own statement and for customs.</p>
+        <dl className="space-y-2">
+          <Item k="Reference number" v={row.reference_number} mono copy />
+          <Item k="Verification code" v={row.verification_code} mono copy />
+          <Item k="DDS identifier" v={row.dds_identifier} mono copy />
+        </dl>
+        {!row.reference_number && <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">Not received yet — use “Check in TRACES” above.</p>}
+      </CollapsibleCard>
+      <CollapsibleCard id="details-goods" icon={Layers} title="Goods">
+        <dl className="grid grid-cols-2 gap-2">
+          <div className="col-span-2"><Item k="Description" v={row.description_of_goods} /></div>
+          <Item k="HS code" v={hsDigits(row.hs_heading)} mono />
+          <Item k="Net weight" v={row.net_weight ? `${Number(row.net_weight).toLocaleString()} kg` : ''} />
+          {row.supplementary_unit && <Item k="Supplementary unit" v={`${row.supplementary_unit} ${row.supplementary_unit_qualifier || ''}`} />}
+          <Item k="Activity" v={row.activity_type && `${row.activity_type} · ${row.country_of_activity || '—'}`} />
+          {(row.scientific_name || row.common_name) && <div className="col-span-2"><Item k="Species" v={[row.scientific_name, row.common_name && `(${row.common_name})`].filter(Boolean).join(' ')} /></div>}
+        </dl>
+      </CollapsibleCard>
+      <CollapsibleCard id="details-producers" icon={MapPin} title="Producers"
+        badge={<span className="rounded-full bg-slate-100 px-2 text-xs font-semibold text-slate-700 tabular-nums">{producers.length}</span>}>
+        {producers.length === 0 ? <p className="text-sm text-slate-500">No producer saved for this statement.</p> : (
+          <ul className="nk-scroll max-h-48 divide-y divide-slate-100 overflow-y-auto text-sm">
+            {producers.map((p, i) => (
+              <li key={p.farm_id || i} className="flex items-center justify-between gap-2 py-1.5">
+                <span className="min-w-0 truncate text-slate-900">{p.name || '—'} {p.farm_id && <span className="font-mono text-xs text-slate-500">{p.farm_id}</span>}</span>
+                <span className="shrink-0 text-xs text-slate-600">{p.country}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </CollapsibleCard>
+      <CollapsibleCard id="details-dates" icon={History} title="Dates" defaultOpen={false}>
+        <dl className="grid grid-cols-2 gap-2">
+          <Item k="Submitted" v={fmtDate(row.created_at)} />
+          <Item k="Status date" v={fmtDate(row.status_date)} />
+          <Item k="Last change" v={fmtDate(row.updated_at)} />
+          <Item k="Geolocation" v={row.geo_location_confidential ? 'Confidential' : 'Visible downstream'} />
+        </dl>
+      </CollapsibleCard>
+    </div>
+  );
+};
 const Row = ({ icon: Icon, label, value, ok }) => (
   <div className="flex items-start gap-3 py-2">
     <Icon aria-hidden="true" size={15} className={`mt-0.5 shrink-0 ${ok === false ? 'text-amber-500' : 'text-emerald-700'}`} />
@@ -396,30 +515,24 @@ export const DdsSummary = ({ form, hsBase, mode, lotProducers, geojsonFeatures, 
   return (
     <div className="space-y-4">
       {response && (
-        <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-            <h3 className="text-sm font-semibold text-slate-900">TRACES response</h3>
-            <div className="flex items-center gap-1">
-              {response.ddsIdentifier && <Button variant="secondary" onClick={onOpenHistory}>Open history</Button>}
-              <button type="button" onClick={onClearResponse} aria-label="Close the response"
-                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900"><XCircle aria-hidden="true" size={16} /></button>
-            </div>
-          </div>
+        <CollapsibleCard id="response" icon={FileSearch} title="TRACES response"
+          actions={<>
+            {response.ddsIdentifier && <Button variant="secondary" onClick={onOpenHistory}>Open history</Button>}
+            <button type="button" onClick={onClearResponse} aria-label="Close the response"
+              className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900"><XCircle aria-hidden="true" size={16} /></button>
+          </>}>
           {response.ddsIdentifier && (
-            <div className="mx-4 mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3">
+            <div className="mb-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3">
               <p className="flex items-center gap-1.5 text-sm font-semibold text-emerald-900"><CheckCircle2 aria-hidden="true" size={16} /> {amendId ? 'Statement amended' : 'Statement submitted'}</p>
               <p className="mt-1 flex items-center gap-1 font-mono text-xs text-emerald-900">{response.ddsIdentifier}<CopyButton value={response.ddsIdentifier} label="Copy DDS ID" /></p>
               <p className="mt-1 text-xs text-emerald-800">TRACES gives the reference number and verification code once it has processed it — use “Check in TRACES” in the history.</p>
             </div>
           )}
-          <div className="p-4 text-sm"><SoapResponseDisplay data={response} referenceNumber={verifyRef} verificationCode={verifyCode} showPreview={showPreview} /></div>
-        </div>
+          <div className="text-sm"><SoapResponseDisplay data={response} referenceNumber={verifyRef} verificationCode={verifyCode} showPreview={showPreview} /></div>
+        </CollapsibleCard>
       )}
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="mb-1 flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-slate-900">This statement</h3>
-          {amendId && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800 ring-1 ring-inset ring-amber-200">Amending</span>}
-        </div>
+      <CollapsibleCard id="summary" icon={ListIcon} title="This statement"
+        badge={amendId && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800 ring-1 ring-inset ring-amber-200">Amending</span>}>
         <div className="divide-y divide-slate-100">
           <Row icon={Hash} label="Internal reference" value={form.internalReferenceNumber} />
           <Row icon={Globe2} label="Activity · country" value={form.activityType && `${form.activityType} · ${form.countryOfActivity || '—'}${form.borderCrossCountry ? ` (enters via ${form.borderCrossCountry})` : ''}`} />
@@ -429,7 +542,7 @@ export const DdsSummary = ({ form, hsBase, mode, lotProducers, geojsonFeatures, 
             value={producers ? `${producers} producer${producers > 1 ? 's' : ''} · ${plots} plot${plots === 1 ? '' : 's'}${mode === 'lot' && counts.points ? ` (${counts.points} as points)` : ''}` : ''} />
         </div>
         {form.geoLocationConfidential && <p className="mt-2 text-xs text-slate-600">Geolocation marked confidential.</p>}
-      </div>
+      </CollapsibleCard>
     </div>
   );
 };
