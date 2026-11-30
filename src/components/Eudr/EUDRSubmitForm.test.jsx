@@ -138,3 +138,16 @@ describe('DDS history details on the right', () => {
     expect(screen.getByText('Coop')).toBeInTheDocument();
   });
 });
+
+describe('TRACES connection', () => {
+  it('explains when TRACES returns no operator instead of showing dashes only', async () => {
+    localStorage.setItem('token', fakeToken({ id: 1, is_admin: true }));
+    axiosInstance.get.mockImplementation((url) => Promise.resolve({ data: url === '/api/eudr/identity-check'
+      ? { sent_in_envelope: { endpoint: 'https://eudr.webcloud.ec.europa.eu/x' }, match: { name_matches: null, identifiers: { eori: null } } }
+      : url === '/api/eudr/' ? { statements: [] } : [] }));
+    render(<MemoryRouter initialEntries={['/EUDRSubmission?view=connection']}><EUDRManager /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: /Check connection/ }));
+    expect(await screen.findByText(/TRACES did not return the operator/)).toBeInTheDocument();
+    expect(screen.getByText(/Production TRACES/)).toBeInTheDocument();
+  });
+});

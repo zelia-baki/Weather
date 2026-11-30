@@ -395,6 +395,11 @@ export const ConnectionView = ({ data, loading, onCheck }) => {
       {data?.match && (
         <div className={card}>
           <h3 className="mb-3 text-sm font-semibold text-slate-900">Operator in TRACES for this DDS</h3>
+          {data.match.name_matches == null && Object.values(data.match.identifiers || {}).every((v) => v == null) && (
+            <p className="mb-3 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-700">
+              TRACES did not return the operator for this statement, so nothing can be compared. This is normal for statements TRACES has already accepted.
+            </p>
+          )}
           <dl className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
             <div><dt className="text-xs font-medium text-slate-500">Name</dt><dd><Mark ok={data.match.name_matches} /></dd></div>
             {Object.entries(data.match.identifiers || {}).map(([k, ok]) => (
