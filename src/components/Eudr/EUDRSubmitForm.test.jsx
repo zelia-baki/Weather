@@ -125,3 +125,16 @@ describe('DDS page', () => {
     expect(screen.queryByRole('button', { name: /TRACES connection/ })).not.toBeInTheDocument();
   });
 });
+
+describe('DDS history details on the right', () => {
+  it('clicking a statement shows its codes, goods and producers without leaving the page', async () => {
+    localStorage.setItem('token', fakeToken({ id: 1, is_admin: true }));
+    render(<MemoryRouter initialEntries={['/EUDRSubmission?view=history']}><EUDRManager /></MemoryRouter>);
+    expect(await screen.findByText(/Click a statement to see everything/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('listitem', { name: /AGY-7 — show details/ }));
+    expect(screen.getByRole('button', { name: /Codes for your buyer/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Copy Reference number 26UGREF/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Producers/ })).toHaveTextContent('1');
+    expect(screen.getByText('Coop')).toBeInTheDocument();
+  });
+});
