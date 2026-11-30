@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import axiosInstance from '../../axiosInstance';
 import Swal from 'sweetalert2';
 import { PERMISSIONS_CONFIG, DEFAULT_PERMISSIONS } from './permissionsConfig';
+import { Users as UsersIcon, UserPlus, Search, ShieldCheck, Pencil, Trash2, BarChart3, X } from 'lucide-react';
+import { PageHeader, Button, RowActions, EmptyState } from '../ui/nk';
 
 // ─── Toggle switch ────────────────────────────────────────────────────────────
 const Toggle = ({ checked, onToggle }) => (
@@ -95,6 +97,7 @@ const PermissionsModal = ({ user, onClose, onToggle }) => {
 // UserManagement
 // ═════════════════════════════════════════════════════════════════════════════
 const UserManagement = () => {
+  const [userQuery, setUserQuery] = useState('');
   const [users, setUsers]         = useState([]);
   const [userForm, setUserForm]   = useState({
     username: '', email: '', password: '', phonenumber: '',
@@ -248,16 +251,29 @@ const UserManagement = () => {
     PERMISSIONS_CONFIG.filter((p) => (user.permissions || {})[p.key]).length;
 
   // ─── Render ───────────────────────────────────────────────────────────────
-  return (
-    <div className="container mx-auto mt-8 p-6 bg-white shadow-lg rounded-lg">
-      <h2 className="text-2xl font-bold mb-6 text-center text-blue-600">User Management</h2>
+  const q = userQuery.trim().toLowerCase();
+  const shownUsers = users.filter(Boolean).filter((u) => !q ||
+    [u.username, u.email, u.user_type, u.company_name].some((v) => String(v || '').toLowerCase().includes(q)));
 
-      <button
-        onClick={() => setIsModalOpen(true)}
-        className="bg-blue-500 text-white py-2 px-4 rounded hover:bg-blue-600 transition duration-300"
-      >
-        + Create User
-      </button>
+  return (
+    <div>
+      <PageHeader icon={UsersIcon} title="Users"
+        subtitle={`${users.filter(Boolean).length} accounts · permissions and module access`}
+        actions={<Button icon={UserPlus} onClick={() => setIsModalOpen(true)}>Create user</Button>} />
+
+      <div className="relative mb-4 max-w-md">
+        <Search aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+        <label htmlFor="user-search" className="sr-only">Search users</label>
+        <input id="user-search" type="search" value={userQuery} onChange={(e) => setUserQuery(e.target.value)}
+          placeholder="Search by name, email or type…"
+          className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-10 pr-10 text-sm text-slate-900 placeholder-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-4 focus:ring-emerald-600/15" />
+        {userQuery && (
+          <button type="button" aria-label="Clear search" onClick={() => setUserQuery('')}
+            className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+            <X className="h-4 w-4" />
+          </button>
+        )}
+      </div>
 
       {/* ── Create / Edit modal ─────────────────────────────────────────────── */}
       {isModalOpen && (
@@ -359,7 +375,7 @@ const UserManagement = () => {
                   {editing ? 'Cancel' : 'Close'}
                 </button>
                 <button type="submit"
-                  className="bg-blue-500 text-white py-2 px-5 rounded-lg hover:bg-blue-600 transition text-sm font-semibold">
+                  className="bg-emerald-700 text-white py-2 px-5 rounded-xl hover:bg-emerald-800 transition text-sm font-semibold">
                   {editing ? 'Update' : 'Create'}
                 </button>
               </div>
@@ -376,79 +392,67 @@ const UserManagement = () => {
       />
 
       {/* ── User list ───────────────────────────────────────────────────────── */}
-      <ul className="space-y-3 mt-6">
-        {users.filter(Boolean).map((user) => {
+      {shownUsers.length === 0 ? (
+        <EmptyState icon={UsersIcon} title={q ? 'No user matches your search' : 'No users yet'}
+          text={q ? 'Try another name, email or account type.' : 'Create the first account to get started.'} />
+      ) : (
+      <ul className="space-y-2.5">
+        {shownUsers.map((user) => {
           const enabled = countEnabled(user);
           return (
-            <li key={user.id} className="border border-gray-200 p-4 rounded-xl shadow-sm hover:shadow-md transition-shadow">
-              <div className="flex justify-between items-start flex-wrap gap-3">
-
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap mb-0.5">
-                    <strong className="text-base font-bold text-blue-600">{user.username}</strong>
-                    {user.is_admin && (
-                      <span className="bg-blue-100 text-blue-700 text-xs px-2 py-0.5 rounded-full font-semibold">Admin</span>
-                    )}
-                    <span className="bg-gray-100 text-gray-500 text-xs px-2 py-0.5 rounded-full capitalize">{user.user_type}</span>
-                  </div>
-                  <p className="text-sm text-gray-500">{user.email}</p>
-                  {user.company_name && <p className="text-xs text-gray-400 italic mt-0.5">{user.company_name}</p>}
-
-                  {/* Badges */}
-                  <div className="flex flex-wrap gap-1.5 mt-2">
-                    <span className={`inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full border ${
-                      user.has_access_wbii
-                        ? 'bg-purple-100 text-purple-700 border-purple-200'
-                        : 'bg-gray-100 text-gray-400 border-gray-200'
-                    }`}>
-                      WBII
-                    </span>
-                    {PERMISSIONS_CONFIG.map(({ key, label, Icon }) =>
-                      (user.permissions || {})[key] ? (
-                        <span key={key} className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full bg-green-100 text-green-700 border border-green-200">
-                          <Icon size={11} /> {label}
+            <li key={user.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition-colors hover:border-emerald-200 sm:p-5">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                <div className="flex min-w-0 flex-1 items-start gap-3">
+                  <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-sm font-bold uppercase text-emerald-800 ring-1 ring-inset ring-emerald-100">
+                    {(user.username || user.email || '?')[0]}
+                  </span>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="truncate font-bold text-slate-900">{user.username}</p>
+                      {user.is_admin && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800 ring-1 ring-inset ring-amber-200">
+                          <ShieldCheck aria-hidden="true" className="h-3 w-3" /> Admin
                         </span>
-                      ) : null
-                    )}
-                    {enabled === 0 && !user.has_access_wbii && (
-                      <span className="text-xs text-gray-400 italic">No modules enabled</span>
-                    )}
+                      )}
+                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium capitalize text-slate-700">{user.user_type}</span>
+                    </div>
+                    <p className="truncate text-sm text-slate-600">{user.email}</p>
+                    {user.company_name && <p className="mt-0.5 text-xs text-slate-500">{user.company_name}</p>}
+
+                    <div className="mt-2.5 flex flex-wrap gap-1.5">
+                      {user.has_access_wbii && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-violet-50 px-2.5 py-0.5 text-xs font-semibold text-violet-800 ring-1 ring-inset ring-violet-200">
+                          <BarChart3 aria-hidden="true" className="h-3 w-3" /> WBII
+                        </span>
+                      )}
+                      {PERMISSIONS_CONFIG.map(({ key, label, Icon }) =>
+                        (user.permissions || {})[key] ? (
+                          <span key={key} className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-800 ring-1 ring-inset ring-emerald-200">
+                            <Icon size={11} aria-hidden="true" /> {label}
+                          </span>
+                        ) : null
+                      )}
+                      {enabled === 0 && !user.has_access_wbii && (
+                        <span className="text-xs text-slate-500">No modules enabled</span>
+                      )}
+                    </div>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 flex-wrap">
-                  <button onClick={() => handleToggleWbii(user)}
-                    className={`text-xs font-semibold py-1.5 px-3 rounded-lg border transition duration-200 ${
-                      user.has_access_wbii
-                        ? 'bg-purple-100 border-purple-300 text-purple-700 hover:bg-purple-200'
-                        : 'bg-gray-100 border-gray-300 text-gray-500 hover:bg-purple-50 hover:border-purple-200 hover:text-purple-600'
-                    }`}>
-                    {user.has_access_wbii ? 'WBII ON' : 'WBII OFF'}
-                  </button>
-
-                  <button onClick={() => setPermTarget(user)}
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold py-1.5 px-3 rounded-lg border border-green-300 bg-green-50 text-green-700 hover:bg-green-100 transition duration-200">
-                    Permissions
-                    {enabled > 0 && (
-                      <span className="bg-green-500 text-white text-xs px-1.5 py-0.5 rounded-full leading-none">{enabled}</span>
-                    )}
-                  </button>
-
-                  <button onClick={() => handleEditClick(user)}
-                    className="bg-yellow-500 text-white py-1.5 px-3 rounded-lg hover:bg-yellow-600 transition text-xs font-semibold">
-                    Edit
-                  </button>
-
-                  <button onClick={() => handleDelete(user.id)}
-                    className="bg-red-500 text-white py-1.5 px-3 rounded-lg hover:bg-red-600 transition text-xs font-semibold">
-                    Delete
-                  </button>
-                </div>
+                <RowActions
+                  label={`More actions for ${user.username}`}
+                  primary={[{ icon: ShieldCheck, label: enabled ? `Permissions (${enabled})` : 'Permissions', onClick: () => setPermTarget(user) }]}
+                  menu={[
+                    { icon: BarChart3, label: user.has_access_wbii ? 'Turn WBII off' : 'Turn WBII on', onClick: () => handleToggleWbii(user) },
+                    { icon: Pencil, label: 'Edit user', onClick: () => handleEditClick(user) },
+                    { icon: Trash2, label: 'Delete user', danger: true, onClick: () => handleDelete(user.id) },
+                  ]} />
               </div>
             </li>
           );
         })}
       </ul>
+      )}
     </div>
   );
 };

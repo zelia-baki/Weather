@@ -10,8 +10,8 @@ import useReportEntityId from '../../hooks/useReportEntityId';
 import axiosInstance from '../../axiosInstance';
 import BackendPdfPanel from './BackendPdfPanel.jsx';
 
-const CarbonReport = () => {
-  const farmId = useReportEntityId('farmId', 'WAK0001');
+const CarbonReport = ({ farmId: farmIdProp } = {}) => {
+  const farmId = useReportEntityId('farmId', 'WAK0001', farmIdProp);
 
   return (
     <div style={{ maxWidth: 900, margin: '0 auto', padding: '16px 16px 60px' }}>

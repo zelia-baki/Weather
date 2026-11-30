@@ -437,7 +437,7 @@ const SplashScreen = ({ onDone }) => {
           NKUSU
         </div>
         <div style={{ ...monoLabel(colors.muted), marginTop: 8, fontSize: "11px" }}>
-          Agriyields Traceability Portal
+          Traceability Portal
         </div>
       </motion.div>
 

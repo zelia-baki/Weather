@@ -27,11 +27,11 @@ import WeeklyTrendPanel from "./panels/WeeklyTrendPanel";
  *  - Yield Analysis / regression (farm only)
  *  - Weekly Trend (~5-day Sentinel-2 revisit)
  */
-export default function ImageryDashboard({ entityType = "farm" }) {
+export default function ImageryDashboard({ entityType = "farm", entityId: entityIdProp = null }) {
   const params = useParams();
   const location = useLocation();
 
-  const rawId = params.farmId || params.forestId
+  const rawId = entityIdProp || params.farmId || params.forestId
     || location.state?.farmId || location.state?.forestId || null;
   const entityId = (rawId && rawId !== "undefined" && rawId !== "null")
     ? String(rawId).trim() : null;

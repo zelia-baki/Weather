@@ -2,10 +2,11 @@ import React, { useState, useEffect } from 'react';
 import axiosInstance from '../../axiosInstance';
 import SoapResponseDisplay from "./SoapResponseDisplay";
 import { SendPaymentModal } from '../Payment/SendPaymentModal';
+import FarmSelect, { farmLabel } from '../common/FarmSelect';
 import {
   FileText, Send, RefreshCw, Trash2, Search, Eye,
   ChevronDown, ChevronUp, AlertTriangle, CheckCircle,
-  Loader2, Upload, X,
+  Loader2, Upload, X, Layers, Plus,
 } from 'lucide-react';
 
 // ── Constants ────────────────────────────────────────────────────────────────
@@ -183,6 +184,14 @@ const EUDRManager = () => {
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [geojsonError,     setGeojsonError]     = useState('');
   const [resultOpen,       setResultOpen]       = useState(true);
+  // Lot de fermes (container) : un producteur par ferme, chacun avec ses parcelles
+  const [lotFarms,         setLotFarms]         = useState([]);   // fermes choisies une à une
+  const [lotGroup,         setLotGroup]         = useState('');   // ou toutes celles d'un farmer group
+  const [farmerGroups,     setFarmerGroups]     = useState([]);
+  const [lotProducers,     setLotProducers]     = useState(null); // réponse de /farms-geojson
+  const [lotInfo,          setLotInfo]          = useState(null);
+  const [lotLoading,       setLotLoading]       = useState(false);
+  const [lotError,         setLotError]         = useState('');
 
   useEffect(() => {
     axiosInstance.get('/api/pays/')
@@ -190,6 +199,9 @@ const EUDRManager = () => {
       .catch(() => {});
     axiosInstance.get('/api/hscode/')
       .then(r => setAllHscodes(r.data.hscodes || []))
+      .catch(() => {});
+    axiosInstance.get('/api/farmergroup/')
+      .then(r => setFarmerGroups(Array.isArray(r.data) ? r.data : r.data?.farmergroups || []))
       .catch(() => {});
     axiosInstance.get('/api/eudr/config')
       .then(r => { if (r.data?.activityTypes?.length) setActivityTypes(r.data.activityTypes); })
@@ -234,6 +246,52 @@ const EUDRManager = () => {
     }
   };
 
+  // ── Lot de fermes → géolocalisation de la DDS ────────────────────────────
+  const addLotFarm = (_e, farm) => {
+    if (!farm) return;
+    setLotFarms(l => l.some(f => f.id === farm.id) ? l : [...l, farm]);
+  };
+  const removeLotFarm = (id) => setLotFarms(l => l.filter(f => f.id !== id));
+  const clearLot = () => {
+    setLotFarms([]); setLotGroup(''); setLotProducers(null); setLotInfo(null);
+    setLotError(''); setGeojson('');
+  };
+  const loadLot = async () => {
+    if (!lotFarms.length && !lotGroup) { setLotError('Add farms or choose a farmer group.'); return; }
+    setLotLoading(true); setLotError('');
+    try {
+      const { data } = await axiosInstance.post('/api/eudr/farms-geojson', {
+        farm_ids: lotFarms.map(f => f.id),
+        farmergroup_id: lotGroup || undefined,
+      });
+      const producers = data.producers || [];
+      if (!producers.length) {
+        setLotProducers(null); setLotInfo(data);
+        setLotError('None of these farms has a polygon or a valid location.');
+        return;
+      }
+      setLotProducers(producers);
+      setLotInfo(data);
+      // Aperçu : toutes les parcelles du lot dans le champ GeoJSON
+      setGeojson(JSON.stringify({
+        type: 'FeatureCollection',
+        features: producers.flatMap(p => p.geojson.features),
+      }, null, 2));
+      setGeojsonError('');
+    } catch (err) {
+      setLotError(err.response?.data?.error || err.message);
+    } finally {
+      setLotLoading(false);
+    }
+  };
+
+  // Producteurs envoyés : un par ferme du lot (pays du formulaire), sinon le producteur saisi
+  const statementPayload = () => lotProducers
+    ? { ...formData, producers: lotProducers.map(p => ({
+        country: formData.producers[0].country, name: p.name, farm_id: p.farm_id, geojson: p.geojson,
+      })) }
+    : formData;
+
   // ── Actions ───────────────────────────────────────────────────────────────
   const run = async (key, fn) => {
     setLoading(key);
@@ -261,7 +319,8 @@ const EUDRManager = () => {
     if (!hsBase)                            missing.push('HS Heading');
     else if (!hsDigits(f.hsHeading))
       missing.push(`HS code to declare for heading ${hsBase}`);
-    if (!f.producers[0].country || !f.producers[0].name.trim()) missing.push('Producer (country + name)');
+    if (!f.producers[0].country) missing.push('Producer country');
+    else if (!lotProducers && !f.producers[0].name.trim()) missing.push('Producer name');
     const rule = supplementaryRule(f.hsHeading);
     const g = f.goodsMeasure;
     if (rule && rule !== 'none' && !(Number(g.supplementaryUnit) > 0))
@@ -279,7 +338,7 @@ const EUDRManager = () => {
   const handleSubmit  = () => {
     if (!validateStatement()) return;
     const geo = parseGeoJSON(); if (!geo) return;
-    run('submit',  () => axiosInstance.post('/api/eudr/submit',  { statement: formData, geojson: geo }));
+    run('submit',  () => axiosInstance.post('/api/eudr/submit',  { statement: statementPayload(), geojson: geo }));
   };
   const handleAmend   = () => {
     if (!ddsIdentifier.trim()) {
@@ -289,7 +348,7 @@ const EUDRManager = () => {
     }
     if (!validateStatement()) return;
     const geo = parseGeoJSON(); if (!geo) return;
-    run('amend',   () => axiosInstance.post('/api/eudr/amend',   { statement: formData, geojson: geo, ddsIdentifier }));
+    run('amend',   () => axiosInstance.post('/api/eudr/amend',   { statement: statementPayload(), geojson: geo, ddsIdentifier }));
   };
   const handleRetract = () =>
     run('retract', () => axiosInstance.delete(`/api/eudr/retract/${ddsIdentifier}`));
@@ -319,6 +378,7 @@ const EUDRManager = () => {
     setFormData(EMPTY_FORM); setHsBase(''); setGeojson(''); setDdsIdentifier('');
     setReferenceCheck(''); setVerificationCode(''); setResponseData(null);
     setShowResult(false); setGeojsonError('');
+    setLotFarms([]); setLotGroup(''); setLotProducers(null); setLotInfo(null); setLotError('');
   };
 
   const isLoading = (key) => loading === key;
@@ -499,7 +559,8 @@ const EUDRManager = () => {
           </Section>
 
           {/* 3 — Producer */}
-          <Section title="Producer" icon={<CheckCircle size={16}/>} badge="1 producer">
+          <Section title="Producer" icon={<CheckCircle size={16}/>}
+            badge={lotProducers ? `${lotProducers.length} producers (farms of the lot)` : '1 producer'}>
             <Field label="Producer Country" required>
               <select name="producers.country" value={formData.producers[0].country}
                 onChange={handleChange} className={sCls}>
@@ -509,10 +570,18 @@ const EUDRManager = () => {
                 ))}
               </select>
             </Field>
-            <Field label="Producer Name" required>
-              <input name="producers.name" value={formData.producers[0].name}
-                onChange={handleChange} placeholder="Producer or company name" className={iCls}/>
-            </Field>
+            {lotProducers ? (
+              <Field label="Producer Names" hint="One producer per farm, each with its own plots">
+                <p className="text-sm text-gray-800 px-3.5 py-2.5 bg-gray-50 rounded-xl border border-gray-100 max-h-24 overflow-y-auto">
+                  {lotProducers.map(p => p.name).join(', ')}
+                </p>
+              </Field>
+            ) : (
+              <Field label="Producer Name" required>
+                <input name="producers.name" value={formData.producers[0].name}
+                  onChange={handleChange} placeholder="Producer or company name" className={iCls}/>
+              </Field>
+            )}
           </Section>
 
           {/* 4 — Operator (figé — toujours le même opérateur, non modifiable) */}
@@ -534,7 +603,78 @@ const EUDRManager = () => {
             ))}
           </Section>
 
-          {/* 5 — GeoJSON */}
+          {/* 5 — Lot de fermes (container) */}
+          <div className="border border-gray-100 rounded-2xl overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-3.5 bg-gray-50">
+              <div className="flex items-center gap-2.5">
+                <Layers size={16} className="text-blue-600"/>
+                <span className="text-sm font-bold text-gray-700">Farms in this lot</span>
+                {lotProducers && (
+                  <span className="text-xs bg-green-100 text-green-700 px-2 py-0.5 rounded-full font-medium">
+                    {lotProducers.length} loaded
+                  </span>
+                )}
+              </div>
+              {(lotFarms.length > 0 || lotGroup || lotProducers) && (
+                <button type="button" onClick={clearLot}
+                  className="text-xs text-gray-500 hover:text-gray-700 inline-flex items-center gap-1">
+                  <X size={12}/> Clear
+                </button>
+              )}
+            </div>
+            <div className="p-5 space-y-3">
+              <p className="text-xs text-gray-400">
+                A container from several farmers: add the farms (or a whole farmer group) and load
+                their plots. Each farm is declared as a producer with its own polygon; the net
+                weight stays the total of the lot.
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <Field label="Add a farm">
+                  <FarmSelect key={lotFarms.length} value="" onChange={addLotFarm} inputClassName={iCls}/>
+                </Field>
+                <Field label="Or all farms of a farmer group">
+                  <select value={lotGroup} onChange={e => setLotGroup(e.target.value)} className={sCls}>
+                    <option value="">No farmer group</option>
+                    {farmerGroups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
+                  </select>
+                </Field>
+              </div>
+              {lotFarms.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {lotFarms.map(f => (
+                    <span key={f.id} className="inline-flex items-center gap-1 text-xs bg-blue-50 text-blue-700 border border-blue-100 rounded-full pl-2.5 pr-1 py-1">
+                      {farmLabel(f)}
+                      <button type="button" aria-label={`Remove ${f.name || f.id}`} onClick={() => removeLotFarm(f.id)}
+                        className="w-4 h-4 flex items-center justify-center rounded-full hover:bg-blue-100">
+                        <X size={10}/>
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+              <ActionBtn onClick={loadLot} disabled={lotLoading || (!lotFarms.length && !lotGroup)}
+                label={lotLoading ? 'Loading plots…' : 'Load plots into the DDS'}
+                icon={lotLoading ? <Loader2 size={15} className="animate-spin"/> : <Plus size={15}/>}
+                color="indigo"/>
+              {lotInfo && lotProducers && (
+                <p className="text-xs text-gray-600">
+                  {lotProducers.length} producers · {lotInfo.polygons} polygons · {lotInfo.points} points
+                  {lotInfo.points > 0 && ' (farm centroid: no polygon drawn, accepted up to 4 ha)'}
+                </p>
+              )}
+              {lotInfo?.skipped?.length > 0 && (
+                <p className="text-xs text-amber-600 flex items-start gap-1">
+                  <AlertTriangle size={11} className="mt-0.5 shrink-0"/>
+                  Skipped: {lotInfo.skipped.map(s => `${s.name || s.farm_id} (${s.reason})`).join(', ')}
+                </p>
+              )}
+              {lotError && (
+                <p className="text-xs text-red-500 flex items-center gap-1"><AlertTriangle size={11}/>{lotError}</p>
+              )}
+            </div>
+          </div>
+
+          {/* 6 — GeoJSON */}
           <div className="border border-gray-100 rounded-2xl overflow-hidden">
             <div className="flex items-center justify-between px-5 py-3.5 bg-gray-50">
               <div className="flex items-center gap-2.5">
@@ -551,7 +691,7 @@ const EUDRManager = () => {
                   </span>
                 )}
               </div>
-              <label className="cursor-pointer inline-flex items-center gap-1.5 text-xs text-blue-600 hover:text-blue-800 font-medium border border-blue-200 px-3 py-1.5 rounded-lg hover:bg-blue-50 transition-colors">
+              {!lotProducers && <label className="cursor-pointer inline-flex items-center gap-1.5 text-xs text-blue-600 hover:text-blue-800 font-medium border border-blue-200 px-3 py-1.5 rounded-lg hover:bg-blue-50 transition-colors">
                 <Upload size={12}/> Import file
                 <input type="file" accept=".json,.geojson" className="hidden"
                   onChange={(e) => {
@@ -567,10 +707,13 @@ const EUDRManager = () => {
                     r.readAsText(file);
                   }}
                 />
-              </label>
+              </label>}
             </div>
             <div className="p-5">
-              <textarea rows={6}
+              {lotProducers && (
+                <p className="text-xs text-gray-400 mb-2">Plots of the loaded farms (read only — clear the lot to paste a GeoJSON).</p>
+              )}
+              <textarea rows={6} readOnly={!!lotProducers}
                 placeholder='Paste GeoJSON here or import a .json/.geojson file…'
                 value={geojson}
                 onChange={(e) => { setGeojson(e.target.value); setGeojsonError(''); }}
@@ -587,7 +730,7 @@ const EUDRManager = () => {
             </div>
           </div>
 
-          {/* 6 — Submit actions */}
+          {/* 7 — Submit actions */}
           <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 space-y-4">
             <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">Actions</p>
 

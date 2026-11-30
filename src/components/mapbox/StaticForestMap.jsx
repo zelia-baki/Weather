@@ -58,16 +58,20 @@ const StaticForestMap = ({
     setTimeout(() => {
       const canvas = map.current.getCanvas();
       const exportCanvas = document.createElement("canvas");
-      exportCanvas.width = 400;
-      exportCanvas.height = 400;
+      // Export net pour le PDF : 1200 px (×3), dessin dans un repère logique 400 × 400
+      const SCALE = 3;
+      exportCanvas.width = 400 * SCALE;
+      exportCanvas.height = 400 * SCALE;
       const ctx = exportCanvas.getContext("2d");
+      ctx.scale(SCALE, SCALE);
+      ctx.imageSmoothingQuality = "high";
 
       const sourceSize = Math.min(canvas.width, canvas.height);
       const sourceX = (canvas.width - sourceSize) / 2;
       const sourceY = (canvas.height - sourceSize) / 2;
 
       ctx.fillStyle = "#fff";
-      ctx.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
+      ctx.fillRect(0, 0, 400, 400);
 
       ctx.drawImage(
         canvas,
@@ -77,8 +81,8 @@ const StaticForestMap = ({
         sourceSize,
         0,
         0,
-        exportCanvas.width,
-        exportCanvas.height
+        400,
+        400
       );
 
       // 🏷️ Bloc titre + infos
@@ -116,8 +120,8 @@ const StaticForestMap = ({
 
       const legendWidth = 95;
       const legendHeight = 15 + legendItems.length * 15;
-      const startX = exportCanvas.width - legendWidth - 10;
-      const startY = exportCanvas.height - legendHeight - 10;
+      const startX = 400 - legendWidth - 10;
+      const startY = 400 - legendHeight - 10;
       const itemBoxSize = 12;
       const itemLineHeight = 15;
 
@@ -266,13 +270,14 @@ const StaticForestMap = ({
   }
 
   return (
-    <div className="relative w-full min-h-[400px]">
+    <div className="relative w-full min-h-[400px] overflow-hidden">
       {/* Carte invisible haute résolution — FIXÉ : Style épuré sans caractères d'échappement */}
       <div
         ref={mapContainer}
         style={{
-          width: "400px",
-          height: "400px",
+          // Carte cachée en 800 px : plus de détails dans l'image du PDF
+          width: "800px",
+          height: "800px",
           position: "absolute",
           opacity: 0,
           pointerEvents: "none",

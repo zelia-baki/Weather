@@ -54,11 +54,12 @@ const Stat = ({ label, value, sub }) => (
 );
 
 // ── Main ─────────────────────────────────────────────────────────────────────
-const MapView = () => {
+// Props facultatives : pour l'afficher dans une autre page (ex. détail d'une ferme dans Farms)
+const MapView = ({ ownerId, ownerType, geolocation: geoProp, height } = {}) => {
   const location    = useLocation();
-  const owner_id    = location.state?.owner_id;
-  const owner_type  = location.state?.owner_type;
-  const geolocation = location.state?.geolocation;
+  const owner_id    = ownerId ?? location.state?.owner_id;
+  const owner_type  = ownerType ?? location.state?.owner_type;
+  const geolocation = geoProp ?? location.state?.geolocation;
 
   let longitude = "32.5825";
   let latitude  = "0.3476";
@@ -263,7 +264,7 @@ const MapView = () => {
 
   // ─────────────────────────────────────────────────────────────────────────
   return (
-    <div style={{ position: "relative", width: "100%", height: "calc(100vh - 60px)",
+    <div style={{ position: "relative", width: "100%", height: height || "calc(100vh - 60px)",
       fontFamily: "system-ui,sans-serif", overflow: "hidden" }}>
 
       <style>{`

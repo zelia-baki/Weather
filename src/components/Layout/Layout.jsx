@@ -25,7 +25,7 @@ const ROLE_META = {
 // ─── Nav menu definitions ─────────────────────────────────────
 // permissions: JSON object from JWT (sub.permissions), e.g.:
 // { farmergroup: true, store: true, weather_dashboard: true, water_advisory: false, sentinel: true, ... }
-const buildMenus = (isAdmin, role, permissions = {}) => {
+const buildMenus = (isAdmin, role, permissions = {}, hasWbii = false) => {
   const isFarmer = isAdmin || role === "farmer";
   const isForest = isAdmin || role === "forest";
   const isAll    = isAdmin || ["weather", "farmer", "forest"].includes(role);
@@ -42,7 +42,6 @@ const buildMenus = (isAdmin, role, permissions = {}) => {
     Object.values(weatherPerms).some(Boolean);
 
   // ── Farm modular permissions ────────────────────────────────
-  const hasFarmergroup = isAdmin || !!permissions.farmergroup;
   const hasStore        = isAdmin || !!permissions.store;
   const hasEudrDds      = isAdmin || !!permissions.eudr_dds;
 
@@ -60,12 +59,10 @@ const buildMenus = (isAdmin, role, permissions = {}) => {
       id: "farm", label: "Farm", Icon: GiFarmer,
       show: isFarmer,
       items: [
-        ...(hasFarmergroup ? [{ label: "Farmer Group", href: "/farmergroup", Icon: GiFarmer }] : []),
+        // Farmer Group : les coopératives se gèrent dans Farm Manager (outil « Cooperatives »)
         { label: "Farm Manager",  href: "/farmmanager",         Icon: RiPlantLine },
+        // Crop : variétés, grades, catégories, codes HS, Kc et irrigation se gèrent dans la page Crops
         { label: "Crop",          href: "/cropmanage",          Icon: GiWheat },
-        { label: "Varieties",     href: "/varietymanager",      Icon: TbPlant2 }, 
-        { label: "Grades",        href: "/grademanager",        Icon: TbTag },
-        { label: "Categories",    href: "/categorymanager",     Icon: TbTag },
         { label: "District",      href: "/district",            Icon: TbMap2 },
         { label: "View All",      href: "/mapviewall",          Icon: RiMapPinLine, state: { owner_type: "farmer" } },
         ...(hasStore ? [{ label: "Store", href: "/storeProductManager", Icon: BsShop }] : []),
@@ -127,7 +124,7 @@ const buildMenus = (isAdmin, role, permissions = {}) => {
         ...(weatherPerms.water_advisory ? [
           { label: "Water Advisory",  href: "/wateradvisory",     Icon: MdOutlineWaterDrop },
         ] : []),
-        { label: "Location Advisory", href: "/locationadvisory",  Icon: RiMapPinLine },
+        ...(isAdmin ? [{ label: "Location Advisory", href: "/locationadvisory",  Icon: RiMapPinLine }] : []),
       ],
     },
     {
@@ -135,8 +132,8 @@ const buildMenus = (isAdmin, role, permissions = {}) => {
       show: isAll,
       items: [
         { label: "Dashboard",      href: "/userDash",      Icon: MdDashboard },
-        { label: "WBII Dashboard", href: "/wbiidashboard", Icon: TbChartBar },
-        { label: "Admin Blog",     href: "/blogadmin",     Icon: FaFileContract },
+        ...(isAdmin || hasWbii ? [{ label: "WBII Dashboard", href: "/wbiidashboard", Icon: TbChartBar }] : []),
+        ...(isAdmin ? [{ label: "Admin Blog", href: "/blogadmin", Icon: FaFileContract }] : []),
         { label: "Public Blog",    href: "/blogpublic",    Icon: FaFileContract },
       ],
     },
@@ -286,6 +283,18 @@ const TUME_ADMIN_CSS = `
   .tm-admin .accent-emerald-600, .tm-admin input[type="checkbox"], .tm-admin input[type="radio"] { accent-color: ${ORANGE}; }
 `;
 
+// Pages hors du style « nk-ui » : Weather, Exchange et E-commerce gardent le leur.
+const LEGACY_UI_PATHS = [
+  '/weathermapfarm', '/weatherhistory', '/weatherdas', '/weatherandsolar', '/wateradvisory',
+  '/locationadvisory', '/alertmessage', '/onemonth', '/threemonth', '/graph', '/graphpest',
+  '/graphcgd', '/plantingdate',
+  '/2tume', '/receipts', '/warehousedashboard',
+  '/salesdashboard', '/soldproducts', '/ecoshopmanager', '/shop', '/auctions', '/auction',
+  '/auctionmanager', '/ordermanager', '/subscriptionmanager', '/priceregions', '/customermanager',
+];
+const usesNkUi = (pathname) =>
+  !LEGACY_UI_PATHS.some((p) => pathname === p || pathname.startsWith(p + '/'));
+
 // ─── Main Layout ──────────────────────────────────────────────
 // 2tume back office: navy and orange instead of Nkusu's teal (see TUME_ADMIN_CSS).
 const TUME = BRAND.key === "2tume";
@@ -294,10 +303,12 @@ const Layout = ({ children }) => {
   const [userRole,       setUserRole]       = useState(null);
   const [isAdmin,        setIsAdmin]        = useState(false);
   const [permissions,    setPermissions]    = useState({});
+  const [hasWbii,        setHasWbii]        = useState(false);
   const [openMenu,       setOpenMenu]       = useState(null);
   const [mobileOpen,     setMobileOpen]     = useState(false);
   const [mobileExpanded, setMobileExpanded] = useState(null);
   const hoverTimeout = useRef(null);
+  const location = useLocation();
 
   useEffect(() => {
     const token = localStorage.getItem("token");
@@ -307,6 +318,7 @@ const Layout = ({ children }) => {
         setUserRole(decoded.sub?.user_type || "");
         setIsAdmin(decoded.sub?.is_admin   || false);
         setPermissions(decoded.sub?.permissions || {});
+        setHasWbii(!!decoded.sub?.has_access_wbii);
       } catch {
         localStorage.removeItem("token");
       }
@@ -314,8 +326,8 @@ const Layout = ({ children }) => {
   }, []);
 
   const menus = useMemo(
-    () => buildMenus(isAdmin, userRole, permissions),
-    [isAdmin, userRole, permissions]
+    () => buildMenus(isAdmin, userRole, permissions, hasWbii),
+    [isAdmin, userRole, permissions, hasWbii]
   );
 
   const handleEnter = (id) => {
@@ -339,10 +351,10 @@ const Layout = ({ children }) => {
     <div className={`bg-gray-50 min-h-screen${TUME ? " tm-admin" : ""}`}>
 
       {/* ══ HEADER ═══════════════════════════════════════════════ */}
-      <header className={`sticky top-0 z-50 shadow-lg ${TUME
+      <header className={`sticky top-0 z-50 shadow-lg nk-font ${TUME
         ? "bg-gradient-to-r from-[#0b1b2b] via-[#12283d] to-[#0b1b2b] border-b-2 border-[#d24e0c]"
-        : "bg-gradient-to-r from-teal-800 via-teal-700 to-blue-800"}`}>
-        <div className="max-w-screen-2xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+        : "bg-gradient-to-r from-emerald-950 via-emerald-900 to-teal-800"}`}>
+        <div className="w-full px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
 
           {/* Logo */}
           <Link to={BRAND.home} className="flex items-center gap-2.5 shrink-0 group">
@@ -452,7 +464,9 @@ const Layout = ({ children }) => {
       </header>
 
       {/* ══ PAGE CONTENT ═════════════════════════════════════════ */}
-      <main className="max-w-screen-2xl mx-auto px-4 sm:px-6 py-6">
+      <main className={usesNkUi(location.pathname)
+        ? 'nk-ui w-full px-4 sm:px-6 lg:px-8 py-6'           // pleine largeur
+        : 'max-w-screen-2xl mx-auto px-4 sm:px-6 py-6'}>
         {children}
       </main>
 
