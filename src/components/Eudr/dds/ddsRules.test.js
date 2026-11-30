@@ -50,3 +50,14 @@ describe('DDS rules', () => {
     expect(farms).toEqual([{ id: 'F1', name: 'A' }, { id: 'F2', name: 'B' }]);
   });
 });
+
+import { isDdsId, lookupKind } from './ddsRules';
+describe('DDS identifier', () => {
+  it('is a 36-character UUID', () => {
+    expect(isDdsId('3f2b1c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d')).toBe(true);
+    expect(isDdsId(' 3F2B1C4D-5E6F-4A7B-8C9D-0E1F2A3B4C5D ')).toBe(true);
+    expect(isDdsId('test')).toBe(false);
+    expect(lookupKind('AGY-2026-014')).toBe('ref');
+    expect(lookupKind('3f2b1c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d')).toBe('dds');
+  });
+});
