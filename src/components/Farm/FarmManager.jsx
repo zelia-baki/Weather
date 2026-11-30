@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import axiosInstance from '../../axiosInstance';
+import { RowActions, PageHeader, Button, Pagination, ListSkeleton, SearchField, EmptyState, formatNumber } from '../ui/nk';
 import { Link } from 'react-router-dom';
 import Swal from 'sweetalert2';
 import Papa from 'papaparse';
@@ -58,6 +59,9 @@ const FarmManager = () => {
   const [csvFile, setCsvFile] = useState(null);
   const [search, setSearch] = useState('');
   const [searching, setSearching] = useState(false);
+  const [perPage, setPerPage] = useState(25);
+  const [loading, setLoading] = useState(true);
+  const fileInputRef = useRef(null);
 
   // ── NEW : carte intégrée ──────────────────────────────────────────────────
   const [showMap, setShowMap] = useState(false);
@@ -65,25 +69,33 @@ const FarmManager = () => {
 
   const searchTimer = useRef(null);
 
-  const fetchFarms = useCallback(async (page, searchTerm = '') => {
+  const fetchFarms = useCallback(async (page, searchTerm = '', size = perPage) => {
+    setLoading(true);
     try {
-      const params = new URLSearchParams({ page });
+      const params = new URLSearchParams({ page, per_page: size });
       if (searchTerm.trim()) params.set('search', searchTerm.trim());
       const r = await axiosInstance.get(`/api/farm/?${params}`);
       setFarms(r.data.farms ?? []);
       setTotalPages(r.data.total_pages ?? 1);
       setTotalFarms(r.data.total_farms ?? r.data.farms?.length ?? 0);
     } catch { setGlobalError('Error fetching farms.'); }
-    finally { setSearching(false); }
-  }, []);
+    finally { setSearching(false); setLoading(false); }
+  }, [perPage]);
 
+  // Listes du formulaire : une seule fois (avant : rechargées à chaque page)
   useEffect(() => {
-    fetchFarms(currentPage, search);
     axiosInstance.get('/api/district/').then(r => setDistricts(r.data.districts ?? [])).catch(() => { });
     axiosInstance.get('/api/farmergroup/').then(r => setFarmerGroups(r.data ?? [])).catch(() => { });
     axiosInstance.get('/api/pays/').then(r => setCountriesList(r.data.pays ?? [])).catch(() => { });
+  }, []);
+
+  useEffect(() => {
+    fetchFarms(currentPage, search, perPage);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentPage]);
+  }, [currentPage, perPage]);
+
+  const goToPage = (p) => { setCurrentPage(p); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  const changePerPage = (n) => { setPerPage(n); setCurrentPage(1); };
 
   const handleSearchChange = (e) => {
     const val = e.target.value;
@@ -336,194 +348,175 @@ const FarmManager = () => {
     }
   };
 
-  const farmActions = (farm) => [
-    { icon: <Map size={12} />, label: 'Map', to: '/mapview', state: { owner_id: farm.id, owner_type: 'farmer', geolocation: farm.geolocation }, cls: 'bg-blue-50 text-blue-700 hover:bg-blue-100 border-blue-200' },
-    { icon: <PenLine size={12} />, label: 'Draw', to: '/mapbox', state: { owner_id: farm.id, owner_type: 'farmer', geolocation: farm.geolocation }, cls: 'bg-purple-50 text-purple-700 hover:bg-purple-100 border-purple-200' },
-    { icon: <ClipboardList size={12} />, label: 'Data', to: '/farmdatamanager', state: { farmId: farm.id }, cls: 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border-emerald-200' },
-    { icon: <BarChart2 size={12} />, label: 'EUDR Report', to: '/reportfarmer', state: { farmId: farm.id }, cls: 'bg-orange-50 text-orange-700 hover:bg-orange-100 border-orange-200' },
-    { icon: <Leaf size={12} />, label: 'Carbon Report', to: '/reportcarbon', state: { farmId: farm.id }, cls: 'bg-teal-50 text-teal-700 hover:bg-teal-100 border-teal-200' },
-    { icon: <Radio size={12} />, label: 'SatIndex', to: `/sentinel/farm/${farm.id}`, state: { farmId: farm.id }, cls: 'bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border-indigo-200' },
-    { icon: <Radio size={12} />, label: 'Imagery', to: `/imagery/farm/${farm.id}`, state: { farmId: farm.id }, cls: 'bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border-indigo-200' },
+  // Actions d'une ferme : 3 visibles, le reste dans « More »
+  const farmPrimary = (farm) => [
+    { icon: Map, label: 'Map', to: '/mapview', state: { owner_id: farm.id, owner_type: 'farmer', geolocation: farm.geolocation } },
+    { icon: ClipboardList, label: 'Data', to: '/farmdatamanager', state: { farmId: farm.id } },
+    { icon: BarChart2, label: 'EUDR Report', to: '/reportfarmer', state: { farmId: farm.id } },
+  ];
+  const farmMenu = (farm) => [
+    { icon: PenLine, label: 'Draw polygon', to: '/mapbox', state: { owner_id: farm.id, owner_type: 'farmer', geolocation: farm.geolocation } },
+    { icon: Leaf, label: 'Carbon report', to: '/reportcarbon', state: { farmId: farm.id } },
+    { icon: Radio, label: 'Satellite index', to: `/sentinel/farm/${farm.id}`, state: { farmId: farm.id } },
+    { icon: Radio, label: 'Imagery', to: `/imagery/farm/${farm.id}`, state: { farmId: farm.id } },
+    { icon: Download, label: 'Export polygon', onClick: () => handleExportFarmPolygon(farm) },
+    { icon: Edit2, label: 'Edit farm', onClick: () => handleEdit(farm) },
+    { icon: Trash2, label: 'Delete farm', danger: true, onClick: () => handleDelete(farm.id, farm.name) },
+  ];
+
+  const CERTS = [
+    { label: 'All farms', state: 'all', dot: 'bg-slate-400' },
+    { label: 'Compliant', state: 'compliant', dot: 'bg-emerald-500' },
+    { label: 'Likely compliant', state: 'likely_compliant', dot: 'bg-amber-400' },
+    { label: 'Not compliant', state: 'not_compliant', dot: 'bg-red-500' },
   ];
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-emerald-50/20 p-4 sm:p-6 light-panel">
+    <div className="light-panel">
+      <PageHeader icon={Sprout} eyebrow="Farm" title="Farms"
+        subtitle={search
+          ? `${formatNumber(totalFarms)} result${totalFarms !== 1 ? 's' : ''} for "${search}"`
+          : `${formatNumber(totalFarms)} farms registered`}
+        actions={<>
+          <Button variant="secondary" icon={Map} to="/mapviewall" state={{ owner_type: 'farmer' }}>View on map</Button>
+          <Button variant="secondary" icon={Download} onClick={handleExportPolygons}>Export polygons</Button>
+          <Button icon={Plus} onClick={openDrawer}>Create farm</Button>
+        </>} />
 
-      {/* Header */}
-      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 mb-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
-              <Sprout size={22} className="text-emerald-600" /> Farm Management
-            </h1>
-            <p className="text-sm text-gray-400 mt-0.5">
-              {search ? `${totalFarms} result${totalFarms !== 1 ? 's' : ''} for "${search}"`
-                : `${totalFarms} farm${totalFarms !== 1 ? 's' : ''} registered`}
-            </p>
+      {/* Barre d'outils : recherche, import, certificats EUDR */}
+      <div className="mb-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+          <div className="flex-1">
+            <SearchField id="farm-search" value={search} onChange={handleSearchChange} onClear={clearSearch}
+              busy={searching} label="Search farms" placeholder="Search by farmer name, farm ID, NIN or location…" />
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Link to="/mapviewall" state={{ owner_type: 'farmer' }}
-              className="inline-flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-sm px-4 py-2 rounded-xl font-medium transition-colors">
-              <Map size={15} /> View All
-            </Link>
-            <button onClick={handleExportPolygons}
-              className="inline-flex items-center gap-1.5 border border-gray-200 bg-white
-             hover:bg-gray-50 text-gray-600 text-sm px-4 py-2 rounded-xl font-medium transition-colors">
-              <Download size={15} /> Export Polygons
-            </button>
-            <button onClick={openDrawer}
-              className="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm px-4 py-2 rounded-xl font-medium shadow-sm transition-colors">
-              <Plus size={15} /> Create Farm
-            </button>
-          </div>
+          {/* accept étendu : .csv (lignes seules) ou .geojson/.json (lignes + polygone) */}
+          <input ref={fileInputRef} type="file" accept=".csv,.geojson,.json" className="hidden" id="csvUpload"
+            onChange={e => setCsvFile(e.target.files[0] || null)} />
+          {csvFile ? (
+            <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 py-1 pl-3 pr-1">
+              <FolderOpen aria-hidden="true" size={15} className="shrink-0 text-emerald-700" />
+              <span className="max-w-[180px] truncate text-sm font-medium text-emerald-900" title={csvFile.name}>{csvFile.name}</span>
+              <Button icon={Upload} onClick={handleBulkUpload} className="min-h-[36px] px-3">Import</Button>
+              <button type="button" aria-label="Remove selected file"
+                onClick={() => { setCsvFile(null); if (fileInputRef.current) fileInputRef.current.value = ''; }}
+                className="flex h-9 w-9 items-center justify-center rounded-lg text-emerald-800 hover:bg-emerald-100">
+                <X size={16} />
+              </button>
+            </div>
+          ) : (
+            <Button variant="secondary" icon={Upload} onClick={() => fileInputRef.current?.click()}
+              title="CSV (farms only) or GeoJSON (farms with boundaries)">
+              Import CSV / GeoJSON
+            </Button>
+          )}
         </div>
-        {/* Certificates */}
-        <div className="flex flex-wrap gap-2 mt-4 pt-4 border-t border-gray-100">
-          <span className="text-xs font-semibold text-gray-400 uppercase tracking-wide self-center flex items-center gap-1">
-            <Award size={12} /> Certificates:
+        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+          <span className="mr-1 inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
+            <Award aria-hidden="true" size={13} /> EUDR certificates
           </span>
-          {[
-            { label: 'All', state: 'all', cls: 'bg-blue-100 text-blue-700 hover:bg-blue-200' },
-            { label: 'Compliant', state: 'compliant', cls: 'bg-green-100 text-green-700 hover:bg-green-200' },
-            { label: 'Likely', state: 'likely_compliant', cls: 'bg-yellow-100 text-yellow-700 hover:bg-yellow-200' },
-            { label: 'Non-Compliant', state: 'not_compliant', cls: 'bg-red-100 text-red-700 hover:bg-red-200' },
-          ].map(({ label, state, cls }) => (
+          {CERTS.map(({ label, state, dot }) => (
             <Link key={state} to="/stats-certificate" state={{ certificateType: state }}
-              className={`text-xs font-semibold px-3 py-1.5 rounded-full transition-colors ${cls}`}>
-              {label}
+              className="inline-flex min-h-[32px] items-center gap-2 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition-colors hover:border-emerald-300 hover:bg-emerald-50">
+              <span aria-hidden="true" className={`h-2 w-2 rounded-full ${dot}`} /> {label}
             </Link>
           ))}
         </div>
       </div>
 
-      {/* Search + Bulk upload */}
-      <div className="flex flex-col sm:flex-row gap-3 mb-5">
-        <div className="relative flex-1">
-          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
-            {searching ? <Loader2 size={16} className="animate-spin text-emerald-500" /> : <Search size={16} />}
-          </span>
-          <input type="text" placeholder="Search across all farms — name, location, NIN…"
-            value={search} onChange={handleSearchChange}
-            className="w-full pl-9 pr-10 py-2.5 border border-gray-200 rounded-xl text-sm
-                       bg-white text-gray-800 placeholder-gray-400
-                       focus:outline-none focus:ring-2 focus:ring-emerald-400"/>
-          {search && (
-            <button onClick={clearSearch} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
-              <X size={16} />
-            </button>
-          )}
-        </div>
-        <div className="flex gap-2">
-          {/* accept étendu : .csv (lignes seules) ou .geojson/.json (lignes + polygone) */}
-          <input type="file" accept=".csv,.geojson,.json" onChange={e => setCsvFile(e.target.files[0])} className="hidden" id="csvUpload" />
-          <label htmlFor="csvUpload"
-            className="cursor-pointer inline-flex items-center gap-1.5 border border-gray-200 bg-white
-                       hover:bg-gray-50 text-gray-600 text-sm px-4 py-2.5 rounded-xl transition-colors">
-            <FolderOpen size={15} /> {csvFile ? csvFile.name.substring(0, 12) + '…' : 'CSV / GeoJSON'}
-          </label>
-          <button onClick={handleBulkUpload}
-            className="inline-flex items-center gap-1.5 bg-gray-700 hover:bg-gray-800 text-white text-sm px-4 py-2.5 rounded-xl font-medium transition-colors">
-            <Upload size={15} /> Upload
-          </button>
-        </div>
-      </div>
-
       {globalError && (
-        <div className="bg-red-50 border border-red-200 text-red-700 text-sm px-4 py-3 rounded-xl mb-4 flex items-center gap-2">
-          <AlertTriangle size={15} /> {globalError}
-          <button onClick={() => setGlobalError('')} className="ml-auto text-red-400 hover:text-red-600"><X size={15} /></button>
+        <div role="alert" className="mb-4 flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+          <AlertTriangle aria-hidden="true" size={15} /> {globalError}
+          <button type="button" aria-label="Dismiss" onClick={() => setGlobalError('')} className="ml-auto rounded p-1 text-red-500 hover:text-red-700"><X size={15} /></button>
         </div>
       )}
 
-      {/* Farm list */}
-      <div className="space-y-3">
-        {farms.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-12 text-center">
-            <Wheat size={40} className="mx-auto mb-3 text-gray-300" />
-            <p className="text-gray-500 font-medium">No farms found</p>
-            <p className="text-gray-400 text-sm mt-1">
-              {search ? 'Try a different search term' : 'Create your first farm to get started'}
-            </p>
-            {!search && (
-              <button onClick={openDrawer}
-                className="mt-4 inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm px-5 py-2 rounded-xl font-medium transition-colors">
-                <Plus size={15} /> Create Farm
-              </button>
-            )}
-          </div>
-        ) : farms.map((farm) => (
-          <div key={farm.id}
-            className="bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-md hover:border-emerald-200 transition-all p-4 sm:p-5">
-            <div className="flex flex-col sm:flex-row sm:items-start gap-4">
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-3 mb-2">
-                  <div className="w-9 h-9 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-700 font-bold text-sm flex-shrink-0">
-                    {farm.name?.[0]?.toUpperCase() || 'F'}
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-gray-800 leading-tight">{farm.name}</h3>
-                    <p className="text-xs text-gray-400 font-mono">{farm.id}</p>
-                  </div>
-                </div>
-                <div className="flex flex-wrap gap-2 mt-1 ml-12">
-                  {farm.subcounty && <span className="text-xs text-gray-500">{farm.subcounty}</span>}
-                  {farm.phonenumber && <span className="text-xs text-gray-500">{farm.phonenumber}</span>}
-                  {farm.gender && <span className="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full">{farm.gender}</span>}
-                  {/* ★ NOUVEAU — badge affichant le Government ID si présent */}
-                  {farm.government_id && (
-                    <span className="text-xs bg-sky-50 text-sky-700 border border-sky-200 px-2 py-0.5 rounded-full font-mono">
-                      Gov ID: {farm.government_id}
-                    </span>
-                  )}
-                </div>
-              </div>
-              <div className="flex flex-wrap gap-1.5 sm:justify-end">
-                {farmActions(farm).map(({ icon, label, to, state, cls }) => (
-                  <Link key={label} to={to} state={state}
-                    className={`inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-lg border transition-colors ${cls}`}>
-                    {icon} {label}
-                  </Link>
-                ))}
-                <button onClick={() => handleExportFarmPolygon(farm)}
-                  className="inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-lg border bg-cyan-50 text-cyan-700 hover:bg-cyan-100 border-cyan-200 transition-colors">
-                  <Download size={12} /> Export
-                </button>
-                <button onClick={() => handleEdit(farm)}
-                  className="inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-lg border bg-yellow-50 text-yellow-700 hover:bg-yellow-100 border-yellow-200 transition-colors">
-                  <Edit2 size={12} /> Edit
-                </button>
-                <button onClick={() => handleDelete(farm.id, farm.name)}
-                  className="inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-lg border bg-red-50 text-red-700 hover:bg-red-100 border-red-200 transition-colors">
-                  <Trash2 size={12} /> Delete
-                </button>
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
+      {/* Liste des fermes */}
+      {loading && farms.length === 0 ? (
+        <ListSkeleton rows={Math.min(perPage, 8)} />
+      ) : farms.length === 0 ? (
+        <EmptyState icon={Wheat}
+          title={search ? 'No farm matches your search' : 'No farms yet'}
+          text={search ? 'Try another name, farm ID or NIN.' : 'Create your first farm or import a CSV / GeoJSON file.'}
+          action={search ? <Button variant="secondary" onClick={clearSearch}>Clear search</Button>
+                         : <Button icon={Plus} onClick={openDrawer}>Create farm</Button>} />
+      ) : (
+        <div className={`overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-opacity ${loading ? 'opacity-60' : ''}`}
+          aria-busy={loading}>
+          {/* Ordinateur : tableau */}
+          <table className="nk-table hidden md:table">
+            <thead>
+              <tr>
+                <th scope="col">Farmer</th>
+                <th scope="col">Location</th>
+                <th scope="col">Contact</th>
+                <th scope="col">IDs</th>
+                <th scope="col" className="text-right"><span className="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {farms.map((farm) => (
+                <tr key={farm.id}>
+                  <td>
+                    <div className="flex items-center gap-3">
+                      <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-sm font-bold uppercase text-emerald-800 ring-1 ring-inset ring-emerald-100">
+                        {farm.name?.[0] || 'F'}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold text-slate-900">{farm.name}</p>
+                        <p className="font-mono text-xs text-slate-500">{farm.id}</p>
+                      </div>
+                    </div>
+                  </td>
+                  <td>
+                    {farm.subcounty
+                      ? <span className="inline-flex items-center gap-1.5 text-slate-700"><MapPin aria-hidden="true" size={13} className="text-slate-400" />{farm.subcounty}</span>
+                      : <span className="text-slate-400">—</span>}
+                  </td>
+                  <td>
+                    <p className="text-slate-700">{farm.phonenumber || farm.phonenumber1 || <span className="text-slate-400">—</span>}</p>
+                    {farm.gender && <p className="text-xs capitalize text-slate-500">{farm.gender}</p>}
+                  </td>
+                  <td>
+                    {farm.cin && <p className="font-mono text-xs text-slate-700">NIN {farm.cin}</p>}
+                    {farm.government_id && <p className="font-mono text-xs text-sky-800">Gov {farm.government_id}</p>}
+                    {!farm.cin && !farm.government_id && <span className="text-slate-400">—</span>}
+                  </td>
+                  <td className="text-right">
+                    <RowActions primary={farmPrimary(farm)} menu={farmMenu(farm)} label={`More actions for ${farm.name}`} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
 
-      {/* Pagination */}
-      {totalPages > 1 && (
-        <div className="flex items-center justify-between mt-5 bg-white rounded-2xl border border-gray-100 shadow-sm px-5 py-3">
-          <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1}
-            className="inline-flex items-center gap-1 text-sm font-medium text-gray-600 hover:text-gray-800 disabled:opacity-40 disabled:cursor-not-allowed">
-            <ChevronLeft size={16} /> Previous
-          </button>
-          <div className="flex items-center gap-1">
-            {Array.from({ length: Math.min(totalPages, 7) }, (_, i) => i + 1).map(page => (
-              <button key={page} onClick={() => setCurrentPage(page)}
-                className={`w-8 h-8 rounded-lg text-sm font-medium transition-colors ${currentPage === page ? 'bg-emerald-600 text-white' : 'text-gray-500 hover:bg-gray-100'}`}>
-                {page}
-              </button>
+          {/* Mobile : cartes */}
+          <ul className="divide-y divide-slate-100 md:hidden">
+            {farms.map((farm) => (
+              <li key={farm.id} className="p-4">
+                <div className="flex items-start gap-3">
+                  <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-sm font-bold uppercase text-emerald-800 ring-1 ring-inset ring-emerald-100">
+                    {farm.name?.[0] || 'F'}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold text-slate-900">{farm.name}</p>
+                    <p className="font-mono text-xs text-slate-500">{farm.id}</p>
+                    <p className="mt-1 text-sm text-slate-600">
+                      {[farm.subcounty, farm.phonenumber || farm.phonenumber1, farm.gender].filter(Boolean).join(' · ') || '—'}
+                    </p>
+                  </div>
+                </div>
+                <div className="mt-3">
+                  <RowActions primary={farmPrimary(farm)} menu={farmMenu(farm)} label={`More actions for ${farm.name}`} />
+                </div>
+              </li>
             ))}
-            {totalPages > 7 && <span className="text-gray-400 text-sm px-1">…{totalPages}</span>}
-          </div>
-          <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages}
-            className="inline-flex items-center gap-1 text-sm font-medium text-gray-600 hover:text-gray-800 disabled:opacity-40 disabled:cursor-not-allowed">
-            Next <ChevronRight size={16} />
-          </button>
+          </ul>
         </div>
       )}
+
+      <Pagination page={currentPage} totalPages={totalPages} total={totalFarms} perPage={perPage}
+        onPage={goToPage} onPerPage={changePerPage} noun="farms" />
 
       {/* Drawer backdrop */}
       {drawerOpen && (

@@ -62,10 +62,8 @@ const buildMenus = (isAdmin, role, permissions = {}, hasWbii = false) => {
       items: [
         ...(hasFarmergroup ? [{ label: "Farmer Group", href: "/farmergroup", Icon: GiFarmer }] : []),
         { label: "Farm Manager",  href: "/farmmanager",         Icon: RiPlantLine },
+        // Crop : variétés, grades, catégories, codes HS, Kc et irrigation se gèrent dans la page Crops
         { label: "Crop",          href: "/cropmanage",          Icon: GiWheat },
-        { label: "Varieties",     href: "/varietymanager",      Icon: TbPlant2 }, 
-        { label: "Grades",        href: "/grademanager",        Icon: TbTag },
-        { label: "Categories",    href: "/categorymanager",     Icon: TbTag },
         { label: "District",      href: "/district",            Icon: TbMap2 },
         { label: "View All",      href: "/mapviewall",          Icon: RiMapPinLine, state: { owner_type: "farmer" } },
         ...(hasStore ? [{ label: "Store", href: "/storeProductManager", Icon: BsShop }] : []),
@@ -260,6 +258,18 @@ const MobileAccordion = ({ menu, open, onToggle, onNavigate }) => {
   );
 };
 
+// Pages hors du style « nk-ui » : Weather, Exchange et E-commerce gardent le leur.
+const LEGACY_UI_PATHS = [
+  '/weathermapfarm', '/weatherhistory', '/weatherdas', '/weatherandsolar', '/wateradvisory',
+  '/locationadvisory', '/alertmessage', '/onemonth', '/threemonth', '/graph', '/graphpest',
+  '/graphcgd', '/plantingdate',
+  '/2tume', '/receipts', '/warehousedashboard',
+  '/salesdashboard', '/soldproducts', '/ecoshopmanager', '/shop', '/auctions', '/auction',
+  '/auctionmanager', '/ordermanager', '/subscriptionmanager', '/priceregions', '/customermanager',
+];
+const usesNkUi = (pathname) =>
+  !LEGACY_UI_PATHS.some((p) => pathname === p || pathname.startsWith(p + '/'));
+
 // ─── Main Layout ──────────────────────────────────────────────
 const Layout = ({ children }) => {
   const [userRole,       setUserRole]       = useState(null);
@@ -270,6 +280,7 @@ const Layout = ({ children }) => {
   const [mobileOpen,     setMobileOpen]     = useState(false);
   const [mobileExpanded, setMobileExpanded] = useState(null);
   const hoverTimeout = useRef(null);
+  const location = useLocation();
 
   useEffect(() => {
     const token = localStorage.getItem("token");
@@ -312,8 +323,8 @@ const Layout = ({ children }) => {
     <div className="bg-gray-50 min-h-screen">
 
       {/* ══ HEADER ═══════════════════════════════════════════════ */}
-      <header className="sticky top-0 z-50 bg-gradient-to-r from-teal-800 via-teal-700 to-blue-800 shadow-lg">
-        <div className="max-w-screen-2xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <header className="sticky top-0 z-50 bg-gradient-to-r from-emerald-950 via-emerald-900 to-teal-800 shadow-lg nk-font">
+        <div className="w-full px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
 
           {/* Logo */}
           <Link to={BRAND.home} className="flex items-center gap-2.5 shrink-0 group">
@@ -417,7 +428,9 @@ const Layout = ({ children }) => {
       </header>
 
       {/* ══ PAGE CONTENT ═════════════════════════════════════════ */}
-      <main className="max-w-screen-2xl mx-auto px-4 sm:px-6 py-6">
+      <main className={usesNkUi(location.pathname)
+        ? 'nk-ui w-full px-4 sm:px-6 lg:px-8 py-6'           // pleine largeur
+        : 'max-w-screen-2xl mx-auto px-4 sm:px-6 py-6'}>
         {children}
       </main>
 

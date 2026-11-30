@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import axiosInstance from '../../../axiosInstance';
 import Modal from './Modal';
 import ForestList from './ForestList';
+import { PageHeader, Button } from '../../ui/nk';
 import { Link } from 'react-router-dom';
 import { Plus, Upload, X, Download, AlertCircle, TreePine, Map } from 'lucide-react';
 import Swal from 'sweetalert2';
@@ -259,37 +260,15 @@ Isalo Forest,Baobab`;
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-emerald-50/20 p-4 sm:p-6">
-
-      {/* Header */}
-      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 mb-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
-              <TreePine size={22} className="text-emerald-600" /> Forest Management
-            </h1>
-            <p className="text-sm text-gray-400 mt-0.5">Manage registered forests and their boundaries</p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Link to="/mapviewall" state={{ owner_type: 'forest' }}
-              className="inline-flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-sm px-4 py-2 rounded-xl font-medium transition-colors">
-              <Map size={15} /> View All
-            </Link>
-            <button onClick={() => setShowBulkImport(true)}
-              className="inline-flex items-center gap-1.5 border border-gray-200 bg-white hover:bg-gray-50 text-gray-600 text-sm px-4 py-2 rounded-xl font-medium transition-colors">
-              <Upload size={15} /> Bulk Import
-            </button>
-            <button onClick={handleExportAllPolygons}
-              className="inline-flex items-center gap-1.5 border border-gray-200 bg-white hover:bg-gray-50 text-gray-600 text-sm px-4 py-2 rounded-xl font-medium transition-colors">
-              <Download size={15} /> Export Polygons
-            </button>
-            <button onClick={openForestModal}
-              className="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm px-4 py-2 rounded-xl font-medium shadow-sm transition-colors">
-              <Plus size={15} /> Create Forest
-            </button>
-          </div>
-        </div>
-      </div>
+    <div>
+      <PageHeader icon={TreePine} eyebrow="Forest" title="Forests"
+        subtitle="Registered forests, their boundaries and carbon reports"
+        actions={<>
+          <Button variant="secondary" icon={Map} to="/mapviewall" state={{ owner_type: 'forest' }}>View on map</Button>
+          <Button variant="secondary" icon={Upload} onClick={() => setShowBulkImport(true)}>Bulk import</Button>
+          <Button variant="secondary" icon={Download} onClick={handleExportAllPolygons}>Export polygons</Button>
+          <Button icon={Plus} onClick={openForestModal}>Create forest</Button>
+        </>} />
 
       {/* Forest List */}
       <ForestList key={updateFlag} />

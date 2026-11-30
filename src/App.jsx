@@ -70,14 +70,9 @@ import FarmerGroupManager from './components/Farmergroup/FarmerGroup.jsx';
 
 // ─── Crops ────────────────────────────────────────────────────────────────────
 import Tabcrop from './components/crop/tabcrop.jsx';
-import Createcrop from './components/crop/Createcrop.jsx';
 import CropManager from './components/crop/CropManager.jsx';
 import CropEdit from './components/crop/CropEdit.jsx';
-import IrrigationManager from './components/crop/IrrigationManager.jsx';
-import CropCoefficientManager from './components/crop/CropCoefficientManager.jsx';
-import GradeManager from './components/crop/GradeManager.jsx';
 import StoreProductManager from './components/store/StoreProductManager.jsx';
-import HSCodeManager from './components/crop/HSCodeManager.jsx';
 
 // ─── Forest ───────────────────────────────────────────────────────────────────
 import ForestPage from './components/Forest/Fore/ForestPage.jsx';
@@ -338,14 +333,14 @@ const layoutRoutes = [
   { path: '/farmdata', component: <Farmdata />, roles: ROLES.FARM },
   { path: '/farmergroup', component: <FarmerGroupManager />, roles: ROLES.FARM, permission: 'farmergroup' },
   { path: '/tabcrop', component: <Tabcrop />, roles: ROLES.FARM },
-  { path: '/cropmanage', component: <Createcrop />, roles: ROLES.FARM },
+  { path: '/cropmanage', component: <CropManager />, roles: ROLES.FARM },   // page Crops : cartes + propriétés (variétés, grades, HS, Kc, irrigation)
   { path: '/cropmanager', component: <CropManager />, roles: ROLES.FARM },
   { path: '/cropedit/:id', component: <CropEdit />, roles: ROLES.FARM },
-  { path: '/irrigationmanager', component: <IrrigationManager />, roles: ROLES.FARM },
-  { path: '/cropcoefficientmanager', component: <CropCoefficientManager />, roles: ROLES.FARM },
-  { path: '/grademanager', component: <GradeManager />, roles: ROLES.FARM },
-  { path: '/varietymanager', component: <VarietyManager />, roles: ROLES.FARM },//////////////////////////////
-  { path: '/hscodemanager', component: <HSCodeManager />, roles: ROLES.FARM },
+  { path: '/irrigationmanager', component: <Navigate to="/cropmanage?view=irrigation" replace />, roles: ROLES.FARM },   // intégré à la page Crops
+  { path: '/cropcoefficientmanager', component: <Navigate to="/cropmanage?view=kc" replace />, roles: ROLES.FARM },
+  { path: '/grademanager', component: <Navigate to="/cropmanage?view=grades" replace />, roles: ROLES.FARM },
+  { path: '/varietymanager', component: <Navigate to="/cropmanage?view=varieties" replace />, roles: ROLES.FARM },
+  { path: '/hscodemanager', component: <Navigate to="/cropmanage?view=hscodes" replace />, roles: ROLES.FARM },
   { path: '/storeProductManager', component: <StoreProductManager />, roles: ROLES.FARM, permission: 'store' },
 
   // ── Forest ───────────────────────────────────────────────────────────────
