@@ -24,6 +24,10 @@ const Login = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const sessionExpired = searchParams.get('session') === 'expired';
+  // Where to go after signing in (e.g. /membership/apply). Internal paths only:
+  // never an absolute URL, so the link cannot send users to another site.
+  const nextParam = searchParams.get('next') || '';
+  const next = nextParam.startsWith('/') && !nextParam.startsWith('//') ? nextParam : null;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -33,7 +37,7 @@ const Login = () => {
     try {
       const response = await axiosInstance.post('/api/login', { email, password });
       localStorage.setItem('token', response.data.token);
-      navigate(BRAND.home);
+      navigate(next || BRAND.home);
     } catch (error) {
       setErrorMessage(getErrorMessage(error));
       setLoading(false);

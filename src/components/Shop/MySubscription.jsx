@@ -5,7 +5,9 @@ import axiosInstance from '../../axiosInstance';
 import PaymentModal from '../Payment/PaymentModal';
 import { subscriptionDeliveryProvider } from '../Payment/paymentProviders';
 import { clearPaymentReturn } from '../../utils/paymentReturn';
+import { BG, INK, GREEN, SAND, BORDER, RUST, mono, sans, serif } from './storefront';
 
+import { SUCCESS, success } from './storefront';
 // =============================================================================
 //  src/components/Shop/MySubscription.jsx — NOUVEAU
 //  Route : /shop/subscription/:token   (le lien envoyé par SMS)
@@ -14,16 +16,7 @@ import { clearPaymentReturn } from '../../utils/paymentReturn';
 //  pause, reprend ou annule. Pas besoin de compte : le token fait office de clé.
 // =============================================================================
 
-const BG = '#f7f4ee';
-const INK = '#14231a';
-const GREEN = '#16803c';
-const SAND = '#eee9de';
-const RUST = '#a03b2e';
-const BORDER = 'rgba(20,35,26,0.12)';
 
-const mono = { fontFamily: "'JetBrains Mono', monospace" };
-const sans = { fontFamily: "'Epilogue', sans-serif" };
-const serif = { fontFamily: "'Cormorant Garamond', serif" };
 
 const RESUME_POLL_MS = 4000;
 const RESUME_MAX_MS = 3 * 60 * 1000;
@@ -34,11 +27,11 @@ const fmt = (n, min = 0) =>
 const everyLabel = (w) => (Number(w) === 1 ? 'every week' : `every ${w} weeks`);
 const dateLabel = (iso) => (iso
   ? new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
-  : '—');
+  : 'n/a');
 
 const SUB_STATUS = {
   pending:   { label: 'Waiting for first payment', color: '#a16207', bg: '#fef9c3' },
-  active:    { label: 'Active',    color: GREEN,     bg: 'rgba(22,128,60,0.1)' },
+  active:    { label: 'Active',    color: SUCCESS,   bg: success(0.1) },
   paused:    { label: 'Paused',    color: '#475569', bg: '#e2e8f0' },
   cancelled: { label: 'Cancelled', color: RUST,      bg: 'rgba(160,59,46,0.1)' },
 };
@@ -68,7 +61,7 @@ const Badge = ({ status }) => {
 const Row = ({ label, children }) => (
   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16, padding: '10px 0',
     borderTop: `1px solid ${BORDER}` }}>
-    <span style={{ ...sans, fontSize: 13, color: 'rgba(20,35,26,0.55)' }}>{label}</span>
+    <span style={{ ...sans, fontSize: 13, color: 'rgba(43,30,21,0.55)' }}>{label}</span>
     <span style={{ ...mono, fontSize: 13.5, color: INK, textAlign: 'right' }}>{children}</span>
   </div>
 );
@@ -182,7 +175,7 @@ export default function MySubscription() {
     <div style={{ background: BG, minHeight: '100vh', padding: '48px 24px 96px' }}>
       <div style={{ maxWidth: 760, margin: '0 auto' }}>
 
-        <Link to="/shop" style={{ ...sans, fontSize: 12, color: 'rgba(20,35,26,0.5)',
+        <Link to="/shop" style={{ ...sans, fontSize: 12, color: 'rgba(43,30,21,0.5)',
           textDecoration: 'none', marginBottom: 24, display: 'inline-block' }}>
           ← Shop
         </Link>
@@ -197,8 +190,8 @@ export default function MySubscription() {
 
         {resumeStatus && resumeStatus !== 'confirming' && (
           <div style={{ ...sans, fontSize: 13, lineHeight: 1.5, padding: '12px 16px', borderRadius: 10, marginBottom: 24,
-            background: resumeStatus === 'paid' ? 'rgba(22,128,60,0.08)' : resumeStatus === 'cancelled' ? '#fdf6e3' : '#fdecea',
-            border: `1px solid ${resumeStatus === 'paid' ? 'rgba(22,128,60,0.3)' : resumeStatus === 'cancelled' ? '#e9d8a6' : '#f5c2c0'}`,
+            background: resumeStatus === 'paid' ? success(0.08) : resumeStatus === 'cancelled' ? '#fdf6e3' : '#fdecea',
+            border: `1px solid ${resumeStatus === 'paid' ? success(0.3) : resumeStatus === 'cancelled' ? '#e9d8a6' : '#f5c2c0'}`,
             color: INK }}>
             {resumeStatus === 'paid' && 'Payment confirmed, thank you! Your delivery is being prepared.'}
             {resumeStatus === 'cancelled' && 'Payment cancelled: nothing was charged. You can try again.'}
@@ -207,7 +200,7 @@ export default function MySubscription() {
           </div>
         )}
         {resumeStatus === 'confirming' && (
-          <p style={{ ...sans, fontSize: 13, color: 'rgba(20,35,26,0.6)', marginBottom: 24 }}>
+          <p style={{ ...sans, fontSize: 13, color: 'rgba(43,30,21,0.6)', marginBottom: 24 }}>
             Confirming your payment… this page updates by itself.
           </p>
         )}
@@ -221,7 +214,7 @@ export default function MySubscription() {
               <div style={{ ...sans, fontSize: 14, color: INK, fontWeight: 600 }}>
                 Delivery of {dateLabel(o.delivery_date)} is ready
               </div>
-              <div style={{ ...mono, fontSize: 13, color: 'rgba(20,35,26,0.6)', marginTop: 4 }}>
+              <div style={{ ...mono, fontSize: 13, color: 'rgba(43,30,21,0.6)', marginTop: 4 }}>
                 {fmt(o.total_amount, 2)} {sub.currency}
                 {o.status === 'payment_failed' && ' · last payment failed'}
               </div>
@@ -245,7 +238,7 @@ export default function MySubscription() {
           <Row label="Frequency">{everyLabel(sub.frequency_weeks)}</Row>
           <Row label="Current price">{fmt(sub.unit_price, 2)} {sub.currency} / kg</Row>
           <Row label="Next delivery">
-            {sub.status === 'active' ? dateLabel(sub.next_delivery_date) : '—'}
+            {sub.status === 'active' ? dateLabel(sub.next_delivery_date) : 'n/a'}
           </Row>
           <Row label="Shipping address">{sub.shipping_address}</Row>
         </div>
@@ -267,13 +260,13 @@ export default function MySubscription() {
         </div>
 
         {/* ── Historique ─────────────────────────────────────────────── */}
-        <div style={{ ...sans, fontSize: 11, letterSpacing: 1.5, color: 'rgba(20,35,26,0.5)',
+        <div style={{ ...sans, fontSize: 11, letterSpacing: 1.5, color: 'rgba(43,30,21,0.5)',
           textTransform: 'uppercase', marginBottom: 12 }}>
           Deliveries
         </div>
         <div style={{ background: '#fff', borderRadius: 12, border: `1px solid ${BORDER}`, overflow: 'hidden' }}>
           {(sub.orders || []).length === 0 && (
-            <p style={{ ...sans, fontSize: 13, color: 'rgba(20,35,26,0.5)', padding: '16px 20px', margin: 0 }}>
+            <p style={{ ...sans, fontSize: 13, color: 'rgba(43,30,21,0.5)', padding: '16px 20px', margin: 0 }}>
               No delivery yet.
             </p>
           )}
@@ -281,7 +274,7 @@ export default function MySubscription() {
             <div key={o.order_id} style={{ display: 'flex', justifyContent: 'space-between', gap: 12,
               padding: '14px 20px', borderTop: i === 0 ? 'none' : `1px solid ${BORDER}` }}>
               <span style={{ ...sans, fontSize: 13.5, color: INK }}>{dateLabel(o.delivery_date)}</span>
-              <span style={{ ...sans, fontSize: 12.5, color: 'rgba(20,35,26,0.6)' }}>
+              <span style={{ ...sans, fontSize: 12.5, color: 'rgba(43,30,21,0.6)' }}>
                 {ORDER_STATUS[o.status] || o.status}
               </span>
               <span style={{ ...mono, fontSize: 13, color: INK }}>{fmt(o.total_amount, 2)} {sub.currency}</span>
@@ -290,7 +283,7 @@ export default function MySubscription() {
         </div>
       </div>
 
-      <PaymentModal
+      <PaymentModal variant="storefront"
         isOpen={!!payOrder}
         onClose={() => setPayOrder(null)}
         title={`Delivery of ${payOrder ? dateLabel(payOrder.delivery_date) : ''} · ${fmt(sub.quantity_kg)} kg ${sub.product_name}`}

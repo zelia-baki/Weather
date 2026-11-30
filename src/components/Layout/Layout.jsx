@@ -103,11 +103,12 @@ const buildMenus = (isAdmin, role, permissions = {}) => {
       show: isAdmin,
       items: [
         { label: "Receipts",            href: "/2tume/receipts",   Icon: TbPackages },
-        // Warehouses : à remettre avec WarehouseManager (route absente pour l'instant).
         { label: "Warehouse Dashboard", href: "/2tume/dashboard",  Icon: TbChartBar },
         { label: "Quality & Grades",    href: "/2tume/quality",    Icon: TbTag },
         { label: "Varieties",           href: "/2tume/varieties",  Icon: TbPlant2 },
         { label: "Warehouses", href: "/2tume/warehouses", Icon: TbPackages },
+        { label: "Members",    href: "/2tume/members",    Icon: MdManageAccounts },
+        { label: "OTC contracts", href: "/2tume/otc",     Icon: TbPackages },
             ],
     },
     {
@@ -260,7 +261,35 @@ const MobileAccordion = ({ menu, open, onToggle, onNavigate }) => {
   );
 };
 
+// ─── 2tume colours for every admin page ───────────────────────
+// The admin pages are written with Nkusu's Tailwind greens and teals (hundreds
+// of classes over ~30 pages). On 2tume, inside .tm-admin only, the BRAND uses
+// of those colours become orange and navy: solid action buttons, teal accents,
+// focus rings. Light green status badges ("Paid", "Verified") stay green: there
+// green means "OK", not "Nkusu".
+const ORANGE = "#d24e0c", ORANGE_DARK = "#b5420a", ORANGE_TINT = "#fdf1ea", ORANGE_LINE = "rgba(210,78,12,0.35)";
+const solid = ["emerald-600", "green-600", "teal-600", "teal-500", "emerald-500"];
+const solidHover = ["emerald-700", "green-700", "teal-700", "teal-800", "emerald-800", "green-800"];
+const TUME_ADMIN_CSS = `
+  ${solid.map(c => `.tm-admin .bg-${c}`).join(", ")} { background-color: ${ORANGE} !important; }
+  ${solidHover.map(c => `.tm-admin .bg-${c}, .tm-admin .hover\\:bg-${c}:hover`).join(", ")} { background-color: ${ORANGE_DARK} !important; }
+  .tm-admin .text-teal-600, .tm-admin .text-teal-700, .tm-admin .text-teal-800,
+  .tm-admin .hover\\:text-teal-700:hover, .tm-admin .hover\\:text-teal-800:hover { color: ${ORANGE_DARK} !important; }
+  .tm-admin .bg-teal-50, .tm-admin .hover\\:bg-teal-50:hover, .tm-admin .bg-teal-100 { background-color: ${ORANGE_TINT} !important; }
+  .tm-admin .border-teal-200, .tm-admin .border-teal-300, .tm-admin .border-teal-500, .tm-admin .border-teal-600,
+  .tm-admin .border-emerald-600, .tm-admin .border-green-600 { border-color: ${ORANGE_LINE} !important; }
+  .tm-admin .focus\\:ring-emerald-400:focus, .tm-admin .focus\\:ring-emerald-500:focus, .tm-admin .focus\\:ring-green-500:focus,
+  .tm-admin .focus\\:ring-green-400:focus, .tm-admin .focus\\:ring-teal-400:focus, .tm-admin .focus\\:ring-teal-500:focus {
+    --tw-ring-color: rgba(210,78,12,0.45) !important; }
+  .tm-admin .focus\\:border-teal-500:focus, .tm-admin .focus\\:border-emerald-500:focus, .tm-admin .focus\\:border-teal-600:focus {
+    border-color: ${ORANGE} !important; }
+  .tm-admin .accent-emerald-600, .tm-admin input[type="checkbox"], .tm-admin input[type="radio"] { accent-color: ${ORANGE}; }
+`;
+
 // ─── Main Layout ──────────────────────────────────────────────
+// 2tume back office: navy and orange instead of Nkusu's teal (see TUME_ADMIN_CSS).
+const TUME = BRAND.key === "2tume";
+
 const Layout = ({ children }) => {
   const [userRole,       setUserRole]       = useState(null);
   const [isAdmin,        setIsAdmin]        = useState(false);
@@ -307,20 +336,22 @@ const Layout = ({ children }) => {
   const RoleIcon = meta.Icon;
 
   return (
-    <div className="bg-gray-50 min-h-screen">
+    <div className={`bg-gray-50 min-h-screen${TUME ? " tm-admin" : ""}`}>
 
       {/* ══ HEADER ═══════════════════════════════════════════════ */}
-      <header className="sticky top-0 z-50 bg-gradient-to-r from-teal-800 via-teal-700 to-blue-800 shadow-lg">
+      <header className={`sticky top-0 z-50 shadow-lg ${TUME
+        ? "bg-gradient-to-r from-[#0b1b2b] via-[#12283d] to-[#0b1b2b] border-b-2 border-[#d24e0c]"
+        : "bg-gradient-to-r from-teal-800 via-teal-700 to-blue-800"}`}>
         <div className="max-w-screen-2xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
 
           {/* Logo */}
           <Link to={BRAND.home} className="flex items-center gap-2.5 shrink-0 group">
             <div className="w-9 h-9 rounded-full overflow-hidden ring-2 ring-white/30
                             group-hover:ring-white/60 transition-all duration-300 shadow-md">
-              <img src={parrot} alt={BRAND.name} className="w-full h-full object-cover" />
+              <img src={TUME ? "/2tume-icon.svg" : parrot} alt={BRAND.name} className="w-full h-full object-cover" />
             </div>
-            <span className="text-white font-bold text-lg tracking-tight
-                             group-hover:text-teal-200 transition-colors duration-200">
+            <span className={`text-white font-bold text-lg tracking-tight transition-colors duration-200
+                             ${TUME ? "group-hover:text-[#ffb072]" : "group-hover:text-teal-200"}`}>
               {BRAND.name}
             </span>
           </Link>
@@ -345,6 +376,12 @@ const Layout = ({ children }) => {
                 <RoleIcon className="text-sm" />
                 {meta.label}
               </span>
+            )}
+            {TUME && (
+              <Link to="/" className="flex items-center gap-1.5 text-white/80 hover:text-white text-sm font-medium px-3 py-1.5
+                                      rounded-lg transition-all duration-200 hover:bg-white/10">
+                View site
+              </Link>
             )}
             <button
               onClick={handleLogOut}
@@ -378,8 +415,8 @@ const Layout = ({ children }) => {
 
         {/* ══ MOBILE DRAWER ════════════════════════════════════════ */}
         {mobileOpen && (
-          <div className="xl:hidden border-t border-white/10 bg-teal-800/97 backdrop-blur-sm
-                          max-h-[80vh] overflow-y-auto">
+          <div className={`xl:hidden border-t border-white/10 backdrop-blur-sm max-h-[80vh] overflow-y-auto
+                          ${TUME ? "bg-[#0b1b2b]" : "bg-teal-800/97"}`}>
             {(userRole || isAdmin) && (
               <div className="px-4 py-3 border-b border-white/10">
                 <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold ${meta.color}`}>
@@ -420,6 +457,7 @@ const Layout = ({ children }) => {
       </main>
 
       <style>{`
+        ${TUME ? TUME_ADMIN_CSS : ""}
         @keyframes fadeInDown {
           from { opacity: 0; transform: translateY(-6px); }
           to   { opacity: 1; transform: translateY(0); }

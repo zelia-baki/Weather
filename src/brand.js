@@ -56,7 +56,11 @@ const SHARED_PATHS = [
   '/usermanager', '/createUsers', '/featuresManager',
   '/userDash',
   '/verify',                                    // public receipt verification
+  '/trace',                                     // public QR traceability page
   '/payment', '/payment-required', '/contactus', '/login', '/signup',
+  '/privacy', '/terms',                         // legal pages
+  '/membership',                                // exchange membership + application
+  '/otc',                                       // OTC market (members)
 ];
 
 const BRANDS = {

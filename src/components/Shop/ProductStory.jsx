@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
+import { INK, GREEN, CLAY, SAND, BORDER, mono, sans, serif } from './storefront';
 
+import { accent } from './storefront';
 // =============================================================================
 //  ProductStory — src/components/Shop/ProductStory.jsx
 //
@@ -13,15 +15,7 @@ import React, { useState } from 'react';
 //    3. PREUVE  — les données réelles de la parcelle, tirées de la base Nkusu
 // =============================================================================
 
-const INK = '#14231a';
-const GREEN = '#16803c';
-const CLAY = '#a9784f';
-const SAND = '#eee9de';
-const BORDER = 'rgba(20,35,26,0.12)';
 
-const mono = { fontFamily: "'JetBrains Mono', monospace" };
-const sans = { fontFamily: "'Epilogue', sans-serif" };
-const serif = { fontFamily: "'Cormorant Garamond', serif" };
 
 const eyebrow = {
   ...sans, fontSize: 11, letterSpacing: 2, color: GREEN,
@@ -51,7 +45,7 @@ export const SpecStrip = ({ product }) => {
       {specs.map(([label, value]) => (
         <div key={label} style={{ background: '#fff', padding: '14px 16px' }}>
           <div style={{ ...sans, fontSize: 10, letterSpacing: 1.2, textTransform: 'uppercase',
-            color: 'rgba(20,35,26,0.42)', marginBottom: 6 }}>
+            color: 'rgba(43,30,21,0.42)', marginBottom: 6 }}>
             {label}
           </div>
           <div style={{ ...mono, fontSize: 14, color: INK }}>{value}</div>
@@ -67,7 +61,7 @@ export const TastingNotes = ({ notes }) => {
   return (
     <div style={{ margin: '20px 0' }}>
       <div style={{ ...sans, fontSize: 10, letterSpacing: 1.2, textTransform: 'uppercase',
-        color: 'rgba(20,35,26,0.42)', marginBottom: 10 }}>
+        color: 'rgba(43,30,21,0.42)', marginBottom: 10 }}>
         In the cup
       </div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -94,12 +88,12 @@ const StoryBlock = ({ block }) => {
       return (
         <figure style={{ margin: '32px 0', paddingLeft: 20, borderLeft: `2px solid ${GREEN}` }}>
           <blockquote style={{ ...serif, fontSize: 22, lineHeight: 1.55, fontStyle: 'italic',
-            color: 'rgba(20,35,26,0.9)', margin: 0 }}>
+            color: 'rgba(43,30,21,0.9)', margin: 0 }}>
             {block.content}
           </blockquote>
           {block.author && (
-            <figcaption style={{ ...sans, fontSize: 12, color: 'rgba(20,35,26,0.5)', marginTop: 12 }}>
-              — {block.author}
+            <figcaption style={{ ...sans, fontSize: 12, color: 'rgba(43,30,21,0.5)', marginTop: 12 }}>
+              {block.author}
             </figcaption>
           )}
         </figure>
@@ -110,7 +104,7 @@ const StoryBlock = ({ block }) => {
           <img src={block.content} alt={block.caption || ''} loading="lazy"
             style={{ width: '100%', borderRadius: 10, display: 'block' }} />
           {block.caption && (
-            <figcaption style={{ ...sans, fontSize: 12, color: 'rgba(20,35,26,0.45)', marginTop: 10 }}>
+            <figcaption style={{ ...sans, fontSize: 12, color: 'rgba(43,30,21,0.45)', marginTop: 10 }}>
               {block.caption}
             </figcaption>
           )}
@@ -122,7 +116,7 @@ const StoryBlock = ({ block }) => {
           <div style={{ ...serif, fontSize: 44, color: CLAY, lineHeight: 1 }}>{block.content}</div>
           {block.caption && (
             <div style={{ ...sans, fontSize: 12, letterSpacing: 0.5,
-              color: 'rgba(20,35,26,0.5)', marginTop: 8 }}>
+              color: 'rgba(43,30,21,0.5)', marginTop: 8 }}>
               {block.caption}
             </div>
           )}
@@ -131,7 +125,7 @@ const StoryBlock = ({ block }) => {
     default:
       return (
         <p style={{ ...sans, fontSize: 15.5, lineHeight: 1.8,
-          color: 'rgba(20,35,26,0.72)', margin: '20px 0' }}>
+          color: 'rgba(43,30,21,0.72)', margin: '20px 0' }}>
           {block.content}
         </p>
       );
@@ -151,7 +145,7 @@ export const StoryBlocks = ({ product }) => {
       <div style={eyebrow}>The story of this lot</div>
       {blocks.map((block, i) => <StoryBlock key={i} block={block} />)}
       {(product.farmer_name || product.origin_country) && (
-        <div style={{ ...sans, fontSize: 13, color: 'rgba(20,35,26,0.5)', marginTop: 8 }}>
+        <div style={{ ...sans, fontSize: 13, color: 'rgba(43,30,21,0.5)', marginTop: 8 }}>
           {product.farmer_name && <span>Grown by {product.farmer_name}</span>}
           {product.farmer_name && product.origin_country && <span> · </span>}
           {product.origin_country && <span>{product.origin_country}</span>}
@@ -188,7 +182,7 @@ export const ProofPanel = ({ traceability }) => {
         aria-expanded={open}
         style={{
           width: '100%', textAlign: 'left', cursor: 'pointer',
-          background: 'rgba(22,128,60,0.06)', border: `1px solid rgba(22,128,60,0.25)`,
+          background: accent(0.06), border: `1px solid ${accent(0.25)}`,
           borderRadius: open ? '12px 12px 0 0' : 12, padding: '18px 22px',
           display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16,
         }}
@@ -210,7 +204,7 @@ export const ProofPanel = ({ traceability }) => {
 
       {open && (
         <div style={{
-          border: `1px solid rgba(22,128,60,0.25)`, borderTop: 'none',
+          border: `1px solid ${accent(0.25)}`, borderTop: 'none',
           borderRadius: '0 0 12px 12px', background: '#fff', overflow: 'hidden',
         }}>
           {rows.map(([label, value], i) => (
@@ -218,7 +212,7 @@ export const ProofPanel = ({ traceability }) => {
               display: 'grid', gridTemplateColumns: 'minmax(140px, 34%) 1fr', gap: 16,
               padding: '13px 22px', borderTop: i === 0 ? 'none' : `1px solid ${BORDER}`,
             }}>
-              <span style={{ ...sans, fontSize: 12.5, color: 'rgba(20,35,26,0.5)' }}>
+              <span style={{ ...sans, fontSize: 12.5, color: 'rgba(43,30,21,0.5)' }}>
                 {label}
               </span>
               <span style={{ ...mono, fontSize: 12.5, color: INK, wordBreak: 'break-word' }}>
@@ -227,7 +221,7 @@ export const ProofPanel = ({ traceability }) => {
             </div>
           ))}
           {traceability.assessed_on && (
-            <div style={{ ...sans, fontSize: 11, color: 'rgba(20,35,26,0.4)',
+            <div style={{ ...sans, fontSize: 11, color: 'rgba(43,30,21,0.4)',
               padding: '12px 22px', borderTop: `1px solid ${BORDER}`, background: SAND }}>
               Assessed on {new Date(traceability.assessed_on).toLocaleDateString('en-US')}
             </div>

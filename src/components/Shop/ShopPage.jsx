@@ -1,286 +1,166 @@
-import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import axiosInstance from '../../axiosInstance';
-import VerifiedStamp from './VerifiedStamp';
-import { useRegionalPricing, COUNTRIES } from '../../utils/region';
+import { useLocalPrice, COUNTRIES } from '../../utils/region';
+import { BRAND } from '../../brand';
+import LotCard from './LotCard';
+import PageHeader from './PageHeader';
+import { IS_TUME, usePolling, useFavorites, isNew, ageMs, clockTime } from './live';
+import { INK, BROWN, RUST, BORDER, MUTED, FAINT, WHITE, sans, serif, EASE, plural } from './storefront';
 
 // =============================================================================
-//  src/components/Shop/ShopPage.jsx — remplace ton fichier actuel
+//  src/components/Shop/ShopPage.jsx — the catalogue
 //
-//  Deux changements de fond :
-//
-//  1. Le statut de stock vient du SERVEUR (`product.stock_status`). Il n'est
-//     plus recalculé ici. Une seule règle, pas deux implémentations qui
-//     finissent par diverger.
-//
-//  2. Un lot n'affiche pas le même prix qu'un produit à l'unité. « 12 kg ·
-//     600 USD » est parlant ; « 50 USD/kg » seul laisse l'acheteur faire la
-//     multiplication de tête.
-//
-//  ★ PRIX RÉGIONAUX : les cartes affichent le prix du pays de livraison
-//  choisi (« Prices for delivery to … », mémorisé pour tout le site).
+//  · Stock status comes from the SERVER (`product.stock_status`), not
+//    recomputed here: one rule, not two implementations that drift apart.
+//  · A single lot shows its total first (handled by LotCard).
+//  · REGIONAL PRICES: cards show the price for the chosen delivery country
+//    ("Prices for delivery to …", remembered across the site).
+//  · /shop?category=<id> (from the landing page) opens on that category.
 // =============================================================================
 
-const BG = '#f7f4ee';
-const INK = '#14231a';
-const GREEN = '#16803c';
-const CLAY = '#a9784f';
-const SAND = '#eee9de';
-const RUST = '#c2410c';
+const COPY = BRAND.key === '2tume'
+  ? { eyebrow: 'The shop', title: 'Traceable lots,', accent: 'ready to ship.',
+      lede: 'Every commodity on the exchange, graded and stored in certified warehouses. Pick a category or browse them all.' }
+  : { eyebrow: 'The shop', title: 'Every lot,', accent: 'traced to its plot.',
+      lede: 'Coffee, cocoa and more from farms verified against deforestation. The premium pays for the proof.' };
 
-const mono = { fontFamily: "'JetBrains Mono', monospace" };
-const sans = { fontFamily: "'Epilogue', sans-serif" };
-const serif = { fontFamily: "'Cormorant Garamond', serif" };
-
-const fmt = (n, min = 0) =>
-  Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: min, maximumFractionDigits: 3 });
-
-// ── Badges ───────────────────────────────────────────────────────────────────
-
-const StockBadge = ({ product }) => {
-  if (product.stock_status === 'out') {
-    return (
-      <span style={{ ...sans, fontSize: 11, fontWeight: 700, padding: '5px 12px',
-        borderRadius: 100, background: 'rgba(20,35,26,0.75)', color: BG }}>
-        {product.sale_mode === 'lot' ? 'Sold' : 'Out of stock'}
-      </span>
-    );
-  }
-  if (product.stock_status === 'low') {
-    return (
-      <span style={{ ...sans, fontSize: 11, fontWeight: 700, padding: '5px 12px',
-        borderRadius: 100, background: RUST, color: '#fff' }}>
-        Only {fmt(product.stock_qty)} {product.unit} left
-      </span>
-    );
-  }
-  return null;
-};
-
-const LotBadge = () => (
-  <span style={{ ...sans, fontSize: 10, fontWeight: 700, letterSpacing: 1.2,
-    textTransform: 'uppercase', padding: '5px 11px', borderRadius: 100,
-    background: 'rgba(169,120,79,0.92)', color: BG }}>
-    Single lot
-  </span>
+const Chip = ({ active, onClick, children }) => (
+  <button type="button" role="tab" aria-selected={active} onClick={onClick}
+    style={{ ...sans, fontSize: 13, fontWeight: 500, padding: '9px 18px', borderRadius: 100, cursor: 'pointer',
+      whiteSpace: 'nowrap', border: `1px solid ${active ? BROWN : BORDER}`,
+      background: active ? BROWN : 'transparent', color: active ? '#fff' : MUTED, transition: `all .3s ${EASE}` }}>
+    {children}
+  </button>
 );
-
-// ── Prix d'une carte, selon le mode de vente ─────────────────────────────────
-const CardPrice = ({ product, unitPrice }) => {
-  const lotTotal = Number(product.stock_qty || 0) * unitPrice;
-  const perUnit = (
-    <>
-      {fmt(unitPrice, 2)} {product.currency}
-      <span style={{ color: 'rgba(20,35,26,0.45)', fontSize: 12 }}> / {product.unit}</span>
-    </>
-  );
-
-  if (product.sale_mode !== 'lot') {
-    return <div style={{ ...mono, fontSize: 15, color: INK }}>{perUnit}</div>;
-  }
-
-  // Mode lot : le total d'abord, c'est le chiffre qui engage l'acheteur.
-  return (
-    <div>
-      <div style={{ ...mono, fontSize: 17, color: CLAY }}>
-        {fmt(lotTotal, 2)} {product.currency}
-      </div>
-      <div style={{ ...mono, fontSize: 11.5, color: 'rgba(20,35,26,0.45)', marginTop: 3 }}>
-        {fmt(product.stock_qty)} {product.unit} × {fmt(unitPrice, 2)}
-      </div>
-    </div>
-  );
-};
-
-// ── Page ─────────────────────────────────────────────────────────────────────
 
 const ShopPage = () => {
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
-  const [activeCategory, setActiveCategory] = useState(null);   // id, pas nom
+  const [activeCategory, setActiveCategory] = useState(null);   // id, not name
+  const [searchParams] = useSearchParams();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const { country, setCountry, region, priceFor } = useRegionalPricing();
+  const { country, setCountry, displayCurrency, ratesDate } = useLocalPrice();
+  const [saved] = useFavorites();
+  const firstLoad = useRef(true);
 
-  useEffect(() => {
-    Promise.all([
-      axiosInstance.get('/api/ecommerce/products'),
-      axiosInstance.get('/api/ecommerce/categories'),
-    ])
-      .then(([prodRes, catRes]) => {
-        setProducts(prodRes.data ?? []);
-        setCategories(catRes.data ?? []);
-      })
-      .catch(() => setError('The catalogue could not be loaded. Please try again shortly.'))
-      .finally(() => setLoading(false));
-  }, []);
+  // Read on arrival, then (2tume) silently again every minute: new lots and
+  // stock changes appear without a reload. The URL category is read once.
+  const updatedAt = usePolling(async () => {
+    try {
+      const [prodRes, catRes] = await Promise.all([
+        axiosInstance.get('/api/ecommerce/products'),
+        axiosInstance.get('/api/ecommerce/categories'),
+      ]);
+      setProducts(prodRes.data ?? []);
+      setCategories(catRes.data ?? []);
+      setError('');
+      if (firstLoad.current) {
+        const wanted = searchParams.get('category');
+        const match = (catRes.data ?? []).find(c => String(c.id) === wanted);
+        if (match) setActiveCategory(match.id);
+        else if (wanted === 'saved' && IS_TUME) setActiveCategory('saved');   // from the account menu
+      }
+    } catch {
+      // A failed refresh keeps what is on screen; only the first load shows an error.
+      if (firstLoad.current) setError('The catalogue could not be loaded. Please try again shortly.');
+    } finally {
+      firstLoad.current = false;
+      setLoading(false);
+    }
+  }, IS_TUME ? 60000 : 24 * 3600 * 1000);
 
-  // Filtrage par identifiant et non par nom : deux catégories homonymes ne
-  // se mélangent plus, et un renommage ne casse rien.
-  const filtered = activeCategory
-    ? products.filter(p => p.category_id === activeCategory)
-    : products;
+  const nameOf = useMemo(() => {
+    const map = new Map(categories.map(c => [String(c.id), c.name]));
+    return (p) => map.get(String(p.category_id)) ?? p.category ?? null;
+  }, [categories]);
 
-  const filterBtn = (active) => ({
-    ...sans, fontSize: 13, padding: '8px 18px', borderRadius: 100, cursor: 'pointer',
-    border: `1px solid ${active ? GREEN : 'rgba(20,35,26,0.15)'}`,
-    background: active ? 'rgba(22,128,60,0.08)' : 'transparent',
-    color: active ? GREEN : 'rgba(20,35,26,0.55)',
-    transition: 'all 0.2s',
-  });
+  // Only categories that actually have lots get a chip.
+  const chips = categories.filter(c => products.some(p => String(p.category_id) === String(c.id)));
+
+  // Filter by id, not name: two categories with the same name never mix.
+  const savedCount = products.filter(p => saved.includes(p.id)).length;
+  const byFilter = activeCategory === 'saved'
+    ? products.filter(p => saved.includes(p.id))
+    : activeCategory
+      ? products.filter(p => String(p.category_id) === String(activeCategory))
+      : products;
+  // 2tume: newest lots first, so what just arrived is what visitors see.
+  const filtered = IS_TUME ? [...byFilter].sort((a, b) => ageMs(a.date_created) - ageMs(b.date_created)) : byFilter;
+  const newThisWeek = products.filter(p => isNew(p.date_created)).length;
 
   return (
-    <div style={{ background: BG, minHeight: '100vh' }}>
+    <div>
+      <PageHeader {...COPY} />
 
-      {/* ── Hero ─────────────────────────────────────────────────────── */}
-      <section style={{ padding: '96px 24px 72px',
-        borderBottom: '1px solid rgba(20,35,26,0.08)', position: 'relative', overflow: 'hidden' }}>
-        <div style={{ maxWidth: 780, margin: '0 auto', position: 'relative', zIndex: 1 }}>
-          <div style={{ ...sans, fontSize: 12, letterSpacing: 3, color: GREEN,
-            textTransform: 'uppercase', marginBottom: 20 }}>
-            Origin-verified · EUDR compliant
-          </div>
-          <h1 style={{ ...serif, fontSize: 'clamp(40px, 6vw, 68px)', color: INK,
-            lineHeight: 1.08, fontWeight: 500, marginBottom: 24 }}>
-            Every bag carries<br />the record of its forest.
-          </h1>
-          <p style={{ ...sans, fontSize: 16, lineHeight: 1.7,
-            color: 'rgba(20,35,26,0.65)', maxWidth: 520, marginBottom: 40 }}>
-            Coffee and cocoa sourced from farms verified against deforestation risk.
-            Each lot is traceable to its origin — the premium reflects what it took
-            to prove that.
-          </p>
-          <div style={{ display: 'flex', gap: 40, flexWrap: 'wrap' }}>
-            {[['100%', 'lots verified'], ['EUDR', 'compliance checked'], ['0', 'hectares lost']]
-              .map(([value, label]) => (
-                <div key={label}>
-                  <div style={{ ...serif, fontSize: 32, color: CLAY }}>{value}</div>
-                  <div style={{ ...sans, fontSize: 12, color: 'rgba(20,35,26,0.45)', letterSpacing: 1 }}>
-                    {label}
-                  </div>
-                </div>
-              ))}
-          </div>
+      {/* ── Toolbar: categories + delivery country ───────────────────── */}
+      <div style={{ maxWidth: 1180, margin: '0 auto', padding: '28px 24px 0',
+        display: 'flex', gap: 16, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
+        <div role="tablist" aria-label="Filter by category" className="shop-chips"
+          style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 4, maxWidth: '100%' }}>
+          <Chip active={!activeCategory} onClick={() => setActiveCategory(null)}>All</Chip>
+          {chips.map(cat => (
+            <Chip key={cat.id} active={String(activeCategory) === String(cat.id)} onClick={() => setActiveCategory(cat.id)}>
+              {cat.name}
+            </Chip>
+          ))}
+          {IS_TUME && savedCount > 0 && (
+            <Chip active={activeCategory === 'saved'} onClick={() => setActiveCategory('saved')}>♥ Saved ({savedCount})</Chip>
+          )}
         </div>
-      </section>
 
-      {/* ── Filtres ──────────────────────────────────────────────────── */}
-      <div style={{ maxWidth: 1160, margin: '0 auto', padding: '32px 24px 0',
-        display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-        <button onClick={() => setActiveCategory(null)} style={filterBtn(!activeCategory)}>
-          All
-        </button>
-        {categories.map(cat => (
-          <button key={cat.id} onClick={() => setActiveCategory(cat.id)}
-            style={filterBtn(activeCategory === cat.id)}>
-            {cat.name}
-          </button>
-        ))}
-
-        <label style={{ ...sans, fontSize: 12, color: 'rgba(20,35,26,0.55)', marginLeft: 'auto',
-          display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <label style={{ ...sans, fontSize: 12.5, color: MUTED, display: 'flex', alignItems: 'center', gap: 10 }}>
           Prices for delivery to
           <select value={country} onChange={e => setCountry(e.target.value)}
-            style={{ ...sans, fontSize: 12, padding: '6px 8px', borderRadius: 8, maxWidth: '100%',
-              border: '1px solid rgba(20,35,26,0.15)', background: '#fff', color: INK }}>
+            style={{ ...sans, fontSize: 13, padding: '9px 14px', borderRadius: 100, maxWidth: 220, cursor: 'pointer',
+              border: `1px solid ${BORDER}`, background: WHITE, color: INK, outline: 'none' }}>
             {COUNTRIES.map(c => <option key={c.code} value={c.code}>{c.name}</option>)}
           </select>
-          {region && <span style={{ color: 'rgba(20,35,26,0.4)' }}>({region.name})</span>}
+          <span style={{ ...sans, fontSize: 12, fontWeight: 600, color: INK, padding: '6px 11px', borderRadius: 100,
+            border: `1px solid ${BORDER}`, background: WHITE }}>{displayCurrency}</span>
         </label>
       </div>
 
-      {/* ── Grille ───────────────────────────────────────────────────── */}
-      <div style={{ maxWidth: 1160, margin: '0 auto', padding: '32px 24px 96px',
-        display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 24 }}>
-
-        {loading && (
-          <p style={{ ...sans, color: 'rgba(20,35,26,0.45)' }} aria-busy="true">
-            Loading lots…
-          </p>
+      {/* ── Grid ─────────────────────────────────────────────────────── */}
+      <div style={{ maxWidth: 1180, margin: '0 auto', padding: '28px 24px 110px' }}>
+        {!loading && !error && (
+          <div style={{ ...sans, fontSize: 13, color: FAINT, marginBottom: 20, display: 'flex', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+              {plural(filtered.length, 'lot')}
+              {IS_TUME && newThisWeek > 0 && <span className="live-new">{newThisWeek} new this week</span>}
+              {IS_TUME && updatedAt && (
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+                  <span className="live-dot" aria-hidden="true" /> Live · updated {clockTime(updatedAt)}
+                </span>
+              )}
+            </span>
+            {ratesDate && <span>Prices in {displayCurrency} at today’s exchange rate</span>}
+          </div>
         )}
 
-        {!loading && error && (
-          <p style={{ ...sans, color: RUST }}>{error}</p>
-        )}
-
+        {loading && <p style={{ ...sans, color: FAINT }} aria-busy="true">Loading lots…</p>}
+        {!loading && error && <p style={{ ...sans, color: RUST }}>{error}</p>}
         {!loading && !error && filtered.length === 0 && (
-          <p style={{ ...sans, color: 'rgba(20,35,26,0.45)' }}>
-            No lots available in this category yet. New ones arrive with every harvest.
-          </p>
+          <div style={{ padding: '60px 0', textAlign: 'center' }}>
+            <p style={{ ...serif, fontSize: 28, color: INK, margin: '0 0 8px' }}>
+              {activeCategory === 'saved' ? 'No saved lots yet.' : 'Nothing here yet.'}
+            </p>
+            <p style={{ ...sans, fontSize: 14, color: MUTED, margin: 0 }}>
+              {activeCategory === 'saved' ? 'Tap the heart on a lot to keep it here.' : 'New lots arrive with every harvest.'}
+            </p>
+          </div>
         )}
 
-        {filtered.map(product => {
-          const isOut = product.stock_status === 'out';
-          const isLot = product.sale_mode === 'lot';
-
-          return (
-            <Link key={product.id} to={`/shop/${product.id}`}
-              style={{ display: 'block', textDecoration: 'none',
-                cursor: isOut ? 'default' : 'pointer' }}>
-              <div style={{
-                background: '#fff', border: '1px solid rgba(20,35,26,0.08)',
-                borderRadius: 12, overflow: 'hidden', transition: 'border-color 0.2s',
-                boxShadow: '0 1px 3px rgba(20,35,26,0.05)', opacity: isOut ? 0.6 : 1,
-              }}>
-                <div style={{ height: 200, background: SAND, position: 'relative',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  {product.images?.[0] ? (
-                    <img src={product.images[0]} alt={product.name} loading="lazy"
-                      style={{ width: '100%', height: '100%', objectFit: 'cover',
-                        filter: isOut ? 'grayscale(0.6)' : 'none' }}/>
-                  ) : (
-                    <span style={{ ...sans, color: 'rgba(20,35,26,0.3)', fontSize: 12 }}>
-                      No image
-                    </span>
-                  )}
-
-                  {product.is_deforestation_free && (
-                    <div style={{ position: 'absolute', top: 12, right: 12 }}>
-                      <VerifiedStamp />
-                    </div>
-                  )}
-
-                  {isLot && !isOut && (
-                    <div style={{ position: 'absolute', top: 12, left: 12 }}>
-                      <LotBadge />
-                    </div>
-                  )}
-
-                  {product.stock_status !== 'ok' && (
-                    <div style={{ position: 'absolute', bottom: 12, left: 12 }}>
-                      <StockBadge product={product} />
-                    </div>
-                  )}
-                </div>
-
-                <div style={{ padding: 20 }}>
-                  <div style={{ ...sans, fontSize: 11, letterSpacing: 1.5, color: CLAY,
-                    textTransform: 'uppercase', marginBottom: 6 }}>
-                    {product.origin_country || product.category}
-                  </div>
-
-                  <h3 style={{ ...serif, fontSize: 22, color: INK,
-                    marginBottom: 10, fontWeight: 500 }}>
-                    {product.name}
-                  </h3>
-
-                  {/* Les specs avant le prix : c'est ce qu'un acheteur de
-                      spécialité lit en premier sur une grille. */}
-                  {(product.process_method || product.varietal) && (
-                    <div style={{ ...sans, fontSize: 11.5, color: 'rgba(20,35,26,0.5)',
-                      marginBottom: 10 }}>
-                      {[product.process_method, product.varietal].filter(Boolean).join(' · ')}
-                    </div>
-                  )}
-
-                  <CardPrice product={product}
-                    unitPrice={priceFor(product.price, product.currency) ?? Number(product.price)} />
-                </div>
-              </div>
-            </Link>
-          );
-        })}
+        <div style={{ display: 'grid', gap: 22, gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))' }}>
+          {filtered.map((product, i) => (
+            <LotCard key={product.id} lot={product} index={i % 4}
+              crop={nameOf(product)} showBadge={!activeCategory} />
+          ))}
+        </div>
       </div>
+
+      <style>{'.shop-chips::-webkit-scrollbar { display: none; }'}</style>
     </div>
   );
 };

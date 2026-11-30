@@ -540,7 +540,7 @@ const EMPTY_PRODUCT = {
   currency: 'USD', unit: 'kg',
   sale_mode: 'unit', stock_qty: '', min_order_qty: '1', order_step: '1',
   low_stock_threshold: '5',
-  sku: '', origin_country: '', farm_id: '',
+  sku: '', origin_country: '', farm_id: '', receipt_serial: '',
   is_deforestation_free: false, is_featured: false, is_active: true,
   is_auction_only: false,
   certification_labels: [], images: [],
@@ -665,6 +665,7 @@ const EcoProductManager = () => {
         origin_story: productForm.origin_story?.trim() || null,
         farmer_name:  productForm.farmer_name?.trim() || null,
         farm_id:      productForm.farm_id?.trim() || null,
+        receipt_serial: productForm.receipt_serial?.trim() || null,
         // Le select renvoie '' quand rien n'est choisi : on normalise en null,
         // comme les autres champs texte facultatifs.
         origin_country: productForm.origin_country?.trim() || null,
@@ -730,6 +731,7 @@ const EcoProductManager = () => {
       low_stock_threshold: product.low_stock_threshold ?? 5,
       sku: product.sku || '', origin_country: product.origin_country || '',
       farm_id: product.farm_id || '',
+      receipt_serial: product.receipt_serial || '',
       is_deforestation_free: product.is_deforestation_free,
       is_featured: product.is_featured,
       is_active: product.is_active,
@@ -1138,6 +1140,11 @@ const EcoProductManager = () => {
                 hint="The farm_id of the plot this lot comes from. This is what unlocks the proof panel on the product page — the map, the 2020 canopy check, the EUDR status.">
                 <input type="text" placeholder="e.g. UG-ELG-0042" value={productForm.farm_id}
                   onChange={e => setProductForm({ ...productForm, farm_id: e.target.value })} className={inputCls(false)}/>
+              </Field>
+              <Field label="Warehouse receipt"
+                hint="The receipt this lot was deposited under. Its grade and quality measurements (moisture, defects…) are shown to buyers on the product page.">
+                <input type="text" placeholder="e.g. WR-00002" value={productForm.receipt_serial}
+                  onChange={e => setProductForm({ ...productForm, receipt_serial: e.target.value.toUpperCase() })} className={inputCls(false)}/>
               </Field>
               <div className="grid grid-cols-2 gap-3">
                 <Field label="Origin country">

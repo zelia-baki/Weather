@@ -157,6 +157,52 @@ const BackLink = ({ onClick }) => (
   </button>
 );
 
+// ── Habillage boutique ───────────────────────────────────────────────────────
+// Appliqué seulement avec variant="storefront" (panier, abonnements, reçus) :
+// les mêmes couleurs, polices et arrondis que le reste de la boutique. Les
+// autres écrans de la plateforme gardent l'apparence par défaut.
+const STOREFRONT_SKIN = `
+  .pm-store { background: #ffffff !important; border-radius: 26px !important; font-family: 'Epilogue', sans-serif;
+    box-shadow: 0 40px 90px rgba(43,30,21,0.25) !important; }
+  .pm-store .pm-head { background: radial-gradient(ellipse 80% 120% at 100% 0%, rgba(226,183,124,0.25), transparent 60%), #f6f5f2 !important;
+    color: #2b1e15 !important; padding: 26px 26px 22px !important; border-bottom: 1px solid rgba(43,30,21,0.1); }
+  .pm-store .pm-head p, .pm-store .pm-head button { color: rgba(43,30,21,0.55) !important; }
+  .pm-store .pm-head button:hover { color: #2b1e15 !important; }
+  .pm-store .pm-title { color: #2b1e15 !important; font-family: 'Cormorant Garamond', serif; font-size: 26px; font-weight: 500; line-height: 1.1; }
+  .pm-store .pm-head .pm-amount { color: #2b1e15 !important; font-weight: 600; letter-spacing: -0.5px; }
+  .pm-store .p-6 { padding: 26px !important; }
+
+  .pm-store .bg-green-600, .pm-store .bg-blue-600, .pm-store .bg-gray-900:not(.pm-head) { background: #2f5d3a !important; }
+  .pm-store button.bg-green-600, .pm-store button.bg-blue-600, .pm-store button.bg-gray-900 { border-radius: 999px !important; padding-top: 15px; padding-bottom: 15px; }
+  .pm-store button.bg-green-600:hover:not(:disabled), .pm-store button.bg-blue-600:hover:not(:disabled), .pm-store button.bg-gray-900:hover { background: #264d30 !important; }
+  .pm-store button:disabled.bg-green-600, .pm-store button:disabled.bg-blue-600 { background: rgba(43,30,21,0.1) !important; color: rgba(43,30,21,0.42) !important; }
+
+  .pm-store .text-gray-900, .pm-store .text-gray-800 { color: #2b1e15 !important; }
+  .pm-store .text-gray-700, .pm-store .text-gray-600, .pm-store .text-gray-500 { color: rgba(43,30,21,0.62) !important; }
+  .pm-store .text-gray-400 { color: rgba(43,30,21,0.42) !important; }
+  .pm-store .border-gray-200, .pm-store .border-gray-300 { border-color: rgba(43,30,21,0.12) !important; }
+  .pm-store .bg-gray-50, .pm-store .bg-gray-100 { background: #f6f5f2 !important; }
+  .pm-store .bg-gray-200 { background: rgba(43,30,21,0.1) !important; }
+
+  .pm-store .rounded-xl { border-radius: 16px !important; }
+  .pm-store button.rounded-xl.border { background: #fff; }
+  .pm-store button.rounded-xl.border:hover:not(:disabled) { border-color: #2f5d3a !important; background: rgba(47,93,58,0.05) !important; }
+
+  .pm-store .bg-green-50, .pm-store .bg-green-100 { background: rgba(47,93,58,0.08) !important; }
+  .pm-store .text-green-600 { color: #2f5d3a !important; }
+  .pm-store .text-blue-600 { color: #2f5d3a !important; }
+  .pm-store .bg-red-50 { background: rgba(168,100,42,0.06) !important; }
+  .pm-store .bg-red-100 { background: rgba(168,100,42,0.12) !important; }
+  .pm-store .text-red-600 { color: #a8642a !important; }
+  .pm-store .border-red-200 { border-color: rgba(168,100,42,0.3) !important; }
+  .pm-store .bg-yellow-100, .pm-store .bg-yellow-50 { background: rgba(138,90,53,0.1) !important; }
+  .pm-store .text-yellow-800 { color: #8a5a35 !important; }
+
+  .pm-store input, .pm-store select { border-radius: 12px !important; padding: 12px 14px !important; background: #fff !important;
+    color: #2b1e15 !important; border-color: rgba(43,30,21,0.15) !important; }
+  .pm-store input:focus, .pm-store select:focus { border-color: #2f5d3a !important; box-shadow: 0 0 0 3px rgba(47,93,58,0.14) !important; }
+`;
+
 // =============================================================================
 const NO_PRICES = {};
 
@@ -173,7 +219,9 @@ export default function PaymentModal({
   provider = {},
   onSuccess,
   returnPath = null,     // carte : DPO s'ouvre dans cet onglet puis y revient (voir utils/paymentReturn)
+  variant = "default",   // "storefront" : habillage boutique (crème, marron, vert) — voir STOREFRONT_SKIN
 }) {
+  const store = variant === "storefront";
   const prices = priceMap || NO_PRICES;
   // step : 'method' | 'details' | 'waiting' | 'success' | 'failed'
   const [step, setStep] = useState("method");
@@ -276,10 +324,10 @@ export default function PaymentModal({
       key: "mobile",
       icon: PHONE,
       title: "Mobile Money",
-      text: "MTN or Airtel. A payment request pops up on your phone — just enter your PIN.",
+      text: "MTN or Airtel. A payment request pops up on your phone: just enter your PIN.",
       disabledReason: mobileAmount != null ? null
         : (pricedMobile || quoteReady || prices[quoteBase] == null)
-          ? "Not available right now — please use Card or Mobile Money (DPO)."
+          ? "Not available right now. Please use Card or Mobile Money (DPO)."
           : "Loading today's UGX rate…",
     },
     provider.startCard && {
@@ -441,24 +489,26 @@ export default function PaymentModal({
   // ── Rendu ───────────────────────────────────────────────────────────────
   return (
     <Dialog open={isOpen} onClose={handleDialogClose} className="relative z-50">
-      <div className="fixed inset-0 bg-black/40" aria-hidden="true" />
+      <div className="fixed inset-0 bg-black/40" aria-hidden="true"
+        style={store ? { background: "rgba(43,30,21,0.42)", backdropFilter: "blur(6px)" } : undefined} />
       <div className="fixed inset-0 flex items-center justify-center p-4 overflow-y-auto">
         <Dialog.Panel
           as={motion.div}
           initial={{ opacity: 0, y: 40 }}
           animate={{ opacity: 1, y: 0 }}
-          className="bg-white rounded-2xl w-full max-w-md shadow-xl relative overflow-hidden"
+          className={`bg-white rounded-2xl w-full max-w-md shadow-xl relative overflow-hidden${store ? " pm-store" : ""}`}
         >
+          {store && <style>{STOREFRONT_SKIN}</style>}
           {/* En-tête : ce qu'on paie et combien, toujours visible */}
-          <div className="bg-gray-900 text-white px-6 pt-5 pb-4">
+          <div className="pm-head bg-gray-900 text-white px-6 pt-5 pb-4">
             <button onClick={onClose} aria-label="Close"
               className="absolute top-4 right-4 text-white/60 hover:text-white">
               <Icon d={CROSS} />
             </button>
             <p className="text-[11px] uppercase tracking-widest text-white/50">You are paying for</p>
-            <Dialog.Title className="text-lg font-semibold pr-8">{title}</Dialog.Title>
+            <Dialog.Title className="pm-title text-lg font-semibold pr-8">{title}</Dialog.Title>
             {shownAmount != null ? (
-              <p className="text-3xl font-bold mt-2">{formatAmount(shownAmount, shownCurrency)}</p>
+              <p className="pm-amount text-3xl font-bold mt-2">{formatAmount(shownAmount, shownCurrency)}</p>
             ) : (
               <p className="text-sm text-yellow-300 mt-2">
                 {!priceMap ? "Loading price…" : currencies.length
@@ -511,7 +561,7 @@ export default function PaymentModal({
                 <BackLink onClick={backToMethods} />
                 <HowItWorks steps={[
                   "Check the phone number below.",
-                  "Tap “Send request” — a prompt appears on that phone.",
+                  "Tap “Send request”: a prompt appears on that phone.",
                   "Enter your Mobile Money PIN to approve. This page updates by itself.",
                 ]} />
                 <Field label="Mobile Money number" hint="Country code included, e.g. 256772123456">
@@ -532,7 +582,7 @@ export default function PaymentModal({
               <form onSubmit={startCard} className="space-y-4">
                 <BackLink onClick={backToMethods} />
                 <HowItWorks steps={[
-                  "Tap “Continue to secure payment” — DPO opens in a new tab.",
+                  "Tap “Continue to secure payment”: DPO opens in a new tab.",
                   "Pay with your card or mobile money there.",
                   "Come back to this tab: it confirms automatically.",
                 ]} />
@@ -576,7 +626,7 @@ export default function PaymentModal({
                 )}
                 <HowItWorks steps={[
                   "Choose the currency you want to pay in.",
-                  "Tap “Continue” — the secure card form appears here.",
+                  "Tap “Continue”: the secure card form appears here.",
                   "Enter your card: this page confirms automatically.",
                 ]} />
                 <Field label="Currency" hint={prices[cybsCurrency] == null && cybsAmount != null ? "Converted at today's exchange rate." : null}>
@@ -646,7 +696,7 @@ export default function PaymentModal({
                   <>
                     <p className="font-semibold text-gray-900">Complete the payment in the new tab</p>
                     <p className="text-sm text-gray-600">
-                      Keep this page open — it updates as soon as DPO confirms the payment.
+                      Keep this page open: it updates as soon as DPO confirms the payment.
                       Some methods can take a while.
                     </p>
                     {cardUrl && (
