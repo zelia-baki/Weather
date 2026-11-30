@@ -78,6 +78,7 @@ const EUDRManager = () => {
   const [lookupResult, setLookupResult] = useState(null);
   const [lookupError, setLookupError] = useState(null);
   const [selectedId, setSelectedId] = useState(null);   // DDS choisie dans l'historique
+  const [sentId, setSentId] = useState('');             // DDS envoyée depuis ce formulaire (empêche un 2e envoi)
 
   useEffect(() => {
     axiosInstance.get('/api/pays/').then((r) => setCountries(r.data.pays || [])).catch(() => {});
@@ -212,7 +213,7 @@ const EUDRManager = () => {
     const data = await run(amendId ? 'amend' : 'submit', () => (amendId
       ? axiosInstance.post('/api/eudr/amend', { ...payload(), ddsIdentifier: amendId })
       : axiosInstance.post('/api/eudr/submit', payload())));
-    if (data?.ddsIdentifier || data?.status === 200) loadHistory();
+    if (data?.ddsIdentifier || data?.status === 200) { setSentId(data.ddsIdentifier || amendId || 'sent'); loadHistory(); }
   };
 
   // ── Historique : actions ──────────────────────────────────────────────────
@@ -221,6 +222,7 @@ const EUDRManager = () => {
     setForm(asAmend ? f : { ...f, internalReferenceNumber: '' });
     setHsBase(''); setCheck(null); setResponse(null); setGeojsonText('');
     setAmendId(asAmend ? row.dds_identifier : '');
+    setSentId('');
     setStep(0); setView('new');
     clearLot();
     if (farms.length) { setMode('lot'); setLotFarms(farms); await loadLot(farms, ''); }
@@ -256,6 +258,7 @@ const EUDRManager = () => {
   };
 
   const newStatement = () => {
+    setSentId('');
     setForm(EMPTY_FORM); setHsBase(''); setStep(0); setAmendId(''); setCheck(null); setResponse(null);
     setGeojsonText(''); clearLot(); setMode('lot'); setView('new');
   };
@@ -562,10 +565,21 @@ const EUDRManager = () => {
               </div>
             )}
 
+            {sentId && step === 3 ? (
+              <div role="status" className="mt-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3">
+                <p className="flex items-center gap-2 text-sm font-semibold text-emerald-900"><CheckCircle2 aria-hidden="true" size={16} />
+                  {amendId ? 'Amended in TRACES.' : 'Submitted to TRACES.'} It is in My statements.</p>
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="secondary" icon={History} onClick={() => setView('history')}>Open My statements</Button>
+                  <Button icon={FilePlus2} onClick={newStatement}>New statement</Button>
+                </div>
+              </div>
+            ) : (
             <FormNavigation currentStep={step} totalSteps={4} isStepValid={stepValid}
               onPrevStep={() => setStep((s) => Math.max(0, s - 1))} onNextStep={() => setStep((s) => Math.min(3, s + 1))}
               onSubmit={submit} confirmSubmit={confirmSubmit} submitLabel={amendId ? 'Amend in TRACES' : 'Submit to TRACES'} busyLabel={amendId ? 'Amending…' : 'Submitting…'}
               SubmitIcon={amendId ? RefreshCw : Send} submitTone={amendId ? 'amber' : 'emerald'} />
+            )}
           </StampFormCard>
         )}
       </StampWorkspace>

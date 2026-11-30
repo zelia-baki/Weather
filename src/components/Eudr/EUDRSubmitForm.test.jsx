@@ -151,3 +151,31 @@ describe('TRACES connection', () => {
     expect(screen.getByText(/Production TRACES/)).toBeInTheDocument();
   });
 });
+
+describe('DDS submission', () => {
+  it('asks first, submits once, then locks the button (no double submission)', async () => {
+    localStorage.setItem('token', fakeToken({ id: 1, is_admin: true }));
+    Swal.fire.mockResolvedValueOnce({ isConfirmed: true });
+    axiosInstance.post.mockImplementation((url) => Promise.resolve({ data: url === '/api/eudr/submit' ? { status: 200, ddsIdentifier: 'b7476d95-0b22-4bf4-868c-2ef20113db53' } : { valid: true, errors: [] } }));
+    render(<MemoryRouter initialEntries={['/EUDRSubmission']}><EUDRManager /></MemoryRouter>);
+    const fill = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    fill(/Internal reference/, 'AGY-1'); fill(/Activity type/, 'IMPORT'); fill(/Country of activity/, 'NL');
+    fireEvent.click(screen.getByRole('button', { name: /Next/ }));
+    fill(/Description of goods/, 'Coffee');
+    await screen.findByRole('option', { name: /0901 — Coffee/ });
+    fill(/HS heading/, '0901'); fill(/Net weight/, '1000');
+    fireEvent.click(screen.getByRole('button', { name: /Next/ }));
+    await screen.findByRole('option', { name: 'Uganda' });
+    fill(/Producer country/, 'UG');
+    fireEvent.click(screen.getByRole('radio', { name: /One producer \+ GeoJSON/ }));
+    fill(/Producer name/, 'Coop');
+    fireEvent.change(screen.getByLabelText(/Plots \(GeoJSON\)/), { target: { value: '{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Polygon","coordinates":[]}}]}' } });
+    fireEvent.click(screen.getByRole('button', { name: /Next/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Submit to TRACES/ }));
+    await waitFor(() => expect(axiosInstance.post).toHaveBeenCalledWith('/api/eudr/submit', expect.objectContaining({
+      statement: expect.objectContaining({ internalReferenceNumber: 'AGY-1', hsHeading: '090111' }) })));
+    expect(Swal.fire).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText(/Submitted to TRACES\./)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Submit to TRACES/ })).not.toBeInTheDocument();
+  });
+});
