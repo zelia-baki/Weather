@@ -25,7 +25,7 @@ import {
   DEFAULT_ACTIVITY_TYPES, EU_COUNTRIES, QUALIFIERS, OPERATOR, EMPTY_FORM, hsDigits, hsOptions,
   supplementaryRule, SUPPLEMENTARY_HINT, parseGeojson, plotCounts, missingByStep, formFromHistory,
 } from './dds/ddsRules';
-import { HistoryView, LookupView, VerifyView, ConnectionView, DdsSummary } from './dds/ddsViews';
+import { HistoryView, LookupView, VerifyView, ConnectionView, DdsSummary, DdsHelper, StepHelp } from './dds/ddsViews';
 
 const STEP_NAMES = ['Statement', 'Goods', 'Producers & plots', 'Review & submit'];
 const isAdminToken = () => {
@@ -72,6 +72,11 @@ const EUDRManager = () => {
   const [verifyCode, setVerifyCode] = useState('');
   const [payOpen, setPayOpen] = useState(false);
   const [identity, setIdentity] = useState(null);
+  // Recherche TRACES (au milieu) — le panneau de droite peut remplir la recherche
+  const [lookupQuery, setLookupQuery] = useState('');
+  const [lookupKindSel, setLookupKindSel] = useState('ref');
+  const [lookupResult, setLookupResult] = useState(null);
+  const [lookupError, setLookupError] = useState(null);
 
   useEffect(() => {
     axiosInstance.get('/api/pays/').then((r) => setCountries(r.data.pays || [])).catch(() => {});
@@ -237,6 +242,16 @@ const EUDRManager = () => {
     setBusyId(''); loadHistory();
   };
   const verifyFromRow = (row) => { setVerifyRef(row.reference_number); setVerifyCode(row.verification_code); setView('verify'); };
+  const searchTraces = async (q, kind) => {
+    setLoading('lookup'); setLookupError(null); setLookupResult(null);
+    try {
+      const url = kind === 'dds' ? `/api/eudr/info/by-dds-id/${encodeURIComponent(q)}` : `/api/eudr/info/by-internal-ref/${encodeURIComponent(q)}`;
+      const { data } = await axiosInstance.get(url);
+      if (data?.error) setLookupError(data); else setLookupResult({ kind, data });
+      loadHistory();
+    } catch (err) { setLookupError(errorOf(err)); }
+    finally { setLoading(''); }
+  };
 
   const newStatement = () => {
     setForm(EMPTY_FORM); setHsBase(''); setStep(0); setAmendId(''); setCheck(null); setResponse(null);
@@ -259,7 +274,7 @@ const EUDRManager = () => {
   return (
     <>
       <StampWorkspace type={view} title={titles[view]} eyebrow="EUDR · DDS" icon={FileText}
-        navTitle="Due diligence" navIcon={ListChecks} navItems={navItems} storageKey="nk_dds" previewTitle="Summary"
+        navTitle="Due diligence" navIcon={ListChecks} navItems={navItems} storageKey="nk_dds" previewTitle={view === 'lookup' || view === 'verify' ? 'Help' : 'Summary'}
         subtitle={view === 'new' ? `Step ${step + 1} of 4 · ${STEP_NAMES[step]}${amendId ? ` · amending ${amendId.slice(0, 8)}…` : ''}` : 'EU Regulation 2023/1115 — statements in TRACES'}
         stepNames={view === 'new' ? STEP_NAMES : []} currentStep={step} onStep={setStep} hasReceipt={!!response}
         panelExtra={view === 'new' && (
@@ -267,10 +282,18 @@ const EUDRManager = () => {
             <Button variant="secondary" icon={X} className="w-full" onClick={newStatement}>Start over</Button>
           </div>
         )}
-        preview={(
+        preview={view === 'lookup' || view === 'verify' ? (
+          <DdsHelper view={view} history={history} onPick={(p) => {
+            if (view === 'verify') { setVerifyRef(p.reference); setVerifyCode(p.code); }
+            else { setLookupQuery(p.query); setLookupKindSel(p.kind); searchTraces(p.query, p.kind); }
+          }} />
+        ) : (
+          <>
           <DdsSummary form={form} hsBase={hsBase} mode={mode} lotProducers={lotProducers} geojsonFeatures={geo.features}
             amendId={amendId} response={response} verifyRef={verifyRef} verifyCode={verifyCode} showPreview={showPreview}
             onClearResponse={() => setResponse(null)} onOpenHistory={() => setView('history')} />
+          {view === 'new' && <div className="mt-4"><StepHelp step={step} /></div>}
+          </>
         )}>
 
         {view === 'history' && (
@@ -279,9 +302,9 @@ const EUDRManager = () => {
             onRetract={retract} onVerify={verifyFromRow} />
         )}
         {view === 'lookup' && (
-          <LookupView loading={loading}
-            onByRef={(ref) => run('byRef', () => axiosInstance.get(`/api/eudr/info/by-internal-ref/${encodeURIComponent(ref)}`)).then(loadHistory)}
-            onByDds={(id) => run('byDds', () => axiosInstance.get(`/api/eudr/info/by-dds-id/${encodeURIComponent(id)}`)).then(loadHistory)} />
+          <LookupView query={lookupQuery} onQuery={setLookupQuery} kind={lookupKindSel} onKind={setLookupKindSel}
+            loading={loading === 'lookup'} result={lookupResult} error={lookupError} onSearch={searchTraces}
+            onUseForVerify={(ref, code) => { setVerifyRef(ref); setVerifyCode(code); setView('verify'); }} />
         )}
         {view === 'verify' && (
           <VerifyView reference={verifyRef} code={verifyCode} onReference={setVerifyRef} onCode={setVerifyCode} loading={loading}

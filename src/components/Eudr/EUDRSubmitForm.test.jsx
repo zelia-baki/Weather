@@ -77,12 +77,46 @@ describe('DDS page', () => {
     expect(screen.getAllByText('dds-777').length).toBeGreaterThan(0);
   });
 
-  it('search TRACES by DDS identifier shows the response on the right', async () => {
+  it('search TRACES: recognises a DDS identifier and shows the result in the middle', async () => {
     renderAt('/EUDRSubmission?view=lookup');
-    fireEvent.change(screen.getByLabelText('DDS identifier'), { target: { value: 'dds-abc' } });
-    fireEvent.click(screen.getAllByRole('button', { name: /Search TRACES/ }).at(-1));
-    await waitFor(() => expect(axiosInstance.get).toHaveBeenCalledWith('/api/eudr/info/by-dds-id/dds-abc'));
-    expect(await screen.findByText('TRACES response')).toBeInTheDocument();
+    const box = screen.getByRole('textbox', { name: /Internal reference/ });
+    fireEvent.change(box, { target: { value: '3f2b1c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d' } });
+    expect(screen.getByText('Recognised as a DDS identifier.')).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /DDS identifier/ })).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(screen.getByRole('button', { name: /^Search$/ }));
+    await waitFor(() => expect(axiosInstance.get).toHaveBeenCalledWith('/api/eudr/info/by-dds-id/3f2b1c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d'));
+    expect(await screen.findByText('1 statement in TRACES')).toBeInTheDocument();
+  });
+
+  it('search TRACES: never sends a malformed DDS identifier (TRACES UuidType error)', async () => {
+    renderAt('/EUDRSubmission?view=lookup');
+    fireEvent.click(screen.getByRole('radio', { name: /DDS identifier/ }));
+    fireEvent.change(screen.getByRole('textbox', { name: /DDS identifier/ }), { target: { value: 'test' } });
+    // le texte « test » n'est pas un UUID : la recherche repasse en référence interne
+    fireEvent.click(screen.getByRole('radio', { name: /DDS identifier/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Search$/ }));
+    expect(screen.getByText(/A DDS identifier has 36 characters/)).toBeInTheDocument();
+    expect(axiosInstance.get).not.toHaveBeenCalledWith(expect.stringContaining('/by-dds-id/test'));
+  });
+
+  it('the right panel fills the search and the verification with your statements', async () => {
+    renderAt('/EUDRSubmission?view=lookup');
+    fireEvent.click(await screen.findByRole('button', { name: /By reference/ }));
+    await waitFor(() => expect(axiosInstance.get).toHaveBeenCalledWith('/api/eudr/info/by-internal-ref/AGY-7'));
+    expect(screen.getByText(/Where to find what to type/)).toBeInTheDocument();
+  });
+
+  it('verify: the right panel explains where the codes are and fills them', async () => {
+    renderAt('/EUDRSubmission?view=verify');
+    expect(screen.getByText(/Where to find these codes/)).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: /Use 26UGREF · CODE1/ }));
+    expect(screen.getByLabelText(/Reference number/)).toHaveValue('26UGREF');
+    expect(screen.getByLabelText(/Verification code/)).toHaveValue('CODE1');
+  });
+
+  it('new statement: help for the current step on the right', () => {
+    renderAt();
+    expect(screen.getByText('What TRACES needs')).toBeInTheDocument();
   });
 
   it('hides the TRACES connection tool from non-admins', () => {

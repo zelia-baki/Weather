@@ -163,3 +163,31 @@ export const formFromHistory = (row) => {
     farms: producers.filter((p) => p.farm_id).map((p) => ({ id: p.farm_id, name: p.name })),
   };
 };
+
+// Identifiant DDS = UUID de 36 caractères (TRACES refuse toute autre valeur : « UuidType »)
+export const DDS_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const isDdsId = (v) => DDS_ID_RE.test(String(v || '').trim());
+/** Recherche TRACES : un UUID → identifiant DDS, sinon → référence interne */
+export const lookupKind = (v) => (isDdsId(v) ? 'dds' : 'ref');
+
+/** Aide de la colonne de droite, par étape de la nouvelle DDS */
+export const STEP_HELP = [
+  { title: 'What TRACES needs', points: [
+    'Internal reference: your own code for this shipment (e.g. container or contract number). Keep it unique — it is how you find the statement later.',
+    'Activity type: Import is the only one allowed for an operator outside the EU.',
+    'Country of activity: the EU country where the goods are placed on the market (buyer\'s country).',
+  ] },
+  { title: 'Choosing the HS code', points: [
+    'Choose the Annex I heading of the product, then the 6-digit code TRACES accepts (e.g. 0901 → 090111 for green coffee).',
+    'Net weight: the whole shipment in kg, from the packing list or the weighbridge ticket.',
+    'Scientific and common names are optional but help the authorities.',
+  ] },
+  { title: 'Where the plots come from', points: [
+    'Farms of a lot: pick the farms (or a whole cooperative) that supplied the container. Their drawn polygons are used; farms without one are sent as a point.',
+    'One producer + GeoJSON: export the plots from your GIS or a GPS app as GeoJSON (longitude, latitude).',
+  ] },
+  { title: 'Before you submit', points: [
+    'Run “Check now”: it applies the TRACES rules without sending anything.',
+    'After submitting, open My statements and use “Check in TRACES” to get the reference number and verification code to give your buyer.',
+  ] },
+];

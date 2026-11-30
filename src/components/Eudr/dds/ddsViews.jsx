@@ -8,7 +8,7 @@ import {
 import { RowActions, EmptyState, SearchField, Button } from '../../ui/nk';
 import InputField from '../../Qr/Component/InputField';
 import SoapResponseDisplay from '../SoapResponseDisplay';
-import { STATUS_TONE, hsDigits, plotCounts } from './ddsRules';
+import { STATUS_TONE, hsDigits, plotCounts, isDdsId, lookupKind, STEP_HELP } from './ddsRules';
 
 const card = 'rounded-2xl border border-slate-200 bg-white p-5 shadow-sm';
 const fmtDate = (d) => { const t = Date.parse(d); return isNaN(t) ? '—' : new Date(t).toISOString().slice(0, 10); };
@@ -123,27 +123,188 @@ export const HistoryView = ({ rows, loading, error, busyId, onRefreshList, onChe
 };
 
 // ── Recherche dans TRACES ─────────────────────────────────────────────────────
-export const LookupView = ({ loading, onByRef, onByDds }) => {
-  const [ref, setRef] = useState('');
-  const [dds, setDds] = useState('');
+const errorText = (e) => (typeof e === 'string' ? e : e?.error || e?.msg || 'TRACES did not answer.');
+const hintOf = (e) => (typeof e === 'object' ? e?.hint || e?.detail : null);
+
+/** Une DDS renvoyée par TRACES (recherche par référence ou par identifiant) */
+const StatementCard = ({ s, onUseForVerify, onCheckId }) => {
+  const ref = s.referenceNumber;
+  const code = s.verificationCode || s.verificationNumber;
   return (
-    <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-      <form className={card} onSubmit={(e) => { e.preventDefault(); if (ref.trim()) onByRef(ref.trim()); }}>
-        <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900"><Hash aria-hidden="true" size={16} className="text-emerald-700" /> By internal reference</h2>
-        <p className="mt-1 mb-4 text-sm text-slate-600">Every statement TRACES holds under the reference you gave it. Statuses are saved in the history.</p>
-        <InputField label="Internal reference" name="lookup-ref" value={ref} onChange={(e) => setRef(e.target.value)} placeholder="e.g. AGY-2026-014" />
-        <Button type="submit" className="mt-4" icon={loading === 'byRef' ? Loader2 : Search} disabled={!ref.trim() || !!loading}>
-          {loading === 'byRef' ? 'Searching…' : 'Search TRACES'}
-        </Button>
+    <li className={`${card} !p-4`}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="font-semibold text-slate-900">{s.internalReferenceNumber || 'Statement'}</p>
+            <StatusBadge status={s.status} />
+          </div>
+          {s.date && <p className="mt-0.5 text-xs text-slate-500">Status since {fmtDate(s.date)}{s.updatedBy ? ` · by ${s.updatedBy}` : ''}</p>}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {ref && code && <Button variant="secondary" icon={ShieldCheck} onClick={() => onUseForVerify(ref, code)}>Verify</Button>}
+          {s.identifier && onCheckId && <Button variant="secondary" icon={RefreshCw} onClick={() => onCheckId(s.identifier)}>Details</Button>}
+        </div>
+      </div>
+      <dl className="mt-3 grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
+        <div className="min-w-0"><dt className="text-xs font-medium text-slate-500">DDS identifier</dt>
+          <dd className="flex items-center gap-1 font-mono text-xs text-slate-800"><span className="truncate">{s.identifier || '—'}</span>{s.identifier && <CopyButton value={s.identifier} label="Copy DDS ID" />}</dd></div>
+        <div><dt className="text-xs font-medium text-slate-500">Reference number</dt>
+          <dd className="flex items-center gap-1 font-mono text-xs text-slate-800">{ref || '—'}{ref && <CopyButton value={ref} label="Copy reference number" />}</dd></div>
+        <div><dt className="text-xs font-medium text-slate-500">Verification code</dt>
+          <dd className="flex items-center gap-1 font-mono text-xs text-slate-800">{code || '—'}{code && <CopyButton value={code} label="Copy verification code" />}</dd></div>
+      </dl>
+      {s.rejectionReason && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-800">Rejected: {s.rejectionReason}</p>}
+    </li>
+  );
+};
+
+/**
+ * Une seule recherche : un identifiant DDS (UUID) est reconnu tout seul, le reste est
+ * cherché comme référence interne. Un identifiant mal formé n'est jamais envoyé à TRACES.
+ * query / kind / result / error viennent de la page (le panneau de droite peut les remplir).
+ */
+export const LookupView = ({ query, onQuery, kind, onKind, loading, result, error, onSearch, onUseForVerify }) => {
+  const [tried, setTried] = useState(false);
+  const detected = lookupKind(query);
+  const bad = kind === 'dds' && query.trim() && !isDdsId(query);
+  const submit = (e) => {
+    e.preventDefault(); setTried(true);
+    if (!query.trim() || bad) return;
+    onSearch(query.trim(), kind);
+  };
+  const statements = result?.kind === 'ref' ? (result.data?.statements || []) : result?.kind === 'dds' && result.data ? [result.data] : null;
+
+  return (
+    <div className="space-y-4">
+      <form className={card} onSubmit={submit} noValidate>
+        <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900"><FileSearch aria-hidden="true" size={16} className="text-emerald-700" /> Find a statement in TRACES</h2>
+        <p className="mt-1 text-sm text-slate-600">Type your internal reference, or paste a DDS identifier. Pick one of your statements on the right to fill it in.</p>
+
+        <div role="radiogroup" aria-label="Search by" className="mt-4 inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1">
+          {[['ref', Hash, 'Internal reference'], ['dds', Fingerprint, 'DDS identifier']].map(([k, Icon, l]) => (
+            <button key={k} type="button" role="radio" aria-checked={kind === k} onClick={() => onKind(k)}
+              className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
+                kind === k ? 'bg-white text-emerald-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}>
+              <Icon aria-hidden="true" size={14} /> {l}
+            </button>
+          ))}
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-start gap-3">
+          <div className="min-w-[260px] flex-1">
+            <label htmlFor="dds-lookup" className="sr-only">{kind === 'dds' ? 'DDS identifier' : 'Internal reference'}</label>
+            <div className="relative">
+              <Search aria-hidden="true" size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input id="dds-lookup" value={query} autoComplete="off" spellCheck={false}
+                onChange={(e) => { onQuery(e.target.value); const k = lookupKind(e.target.value); if (e.target.value.trim()) onKind(k); }}
+                aria-invalid={(tried && !query.trim()) || bad || undefined} aria-describedby="dds-lookup-help"
+                placeholder={kind === 'dds' ? '3f2b1c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d' : 'e.g. AGY-2026-014'}
+                className={`block w-full min-h-[48px] rounded-xl border bg-white pl-10 pr-3.5 text-sm text-slate-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-600/30 ${
+                  bad || (tried && !query.trim()) ? 'border-red-400' : 'border-slate-300 focus:border-emerald-600'} ${kind === 'dds' ? 'font-mono' : ''}`} />
+            </div>
+            <p id="dds-lookup-help" className={`mt-1.5 text-xs ${bad || (tried && !query.trim()) ? 'font-medium text-red-700' : 'text-slate-500'}`}>
+              {tried && !query.trim() ? 'Type a reference or a DDS identifier.'
+                : bad ? 'A DDS identifier has 36 characters (8-4-4-4-12), like 3f2b1c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d. To search with your own code, choose “Internal reference”.'
+                  : query.trim() && detected === 'dds' ? 'Recognised as a DDS identifier.'
+                    : kind === 'ref' ? 'Your own reference, as typed when the statement was submitted (exact match).' : 'The 36-character identifier TRACES gave the statement.'}
+            </p>
+          </div>
+          <Button type="submit" icon={loading ? Loader2 : Search} disabled={loading} className="min-h-[48px]">{loading ? 'Searching…' : 'Search'}</Button>
+        </div>
       </form>
-      <form className={card} onSubmit={(e) => { e.preventDefault(); if (dds.trim()) onByDds(dds.trim()); }}>
-        <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900"><Fingerprint aria-hidden="true" size={16} className="text-emerald-700" /> By DDS identifier</h2>
-        <p className="mt-1 mb-4 text-sm text-slate-600">Status, reference number and verification code of one statement.</p>
-        <InputField label="DDS identifier" name="lookup-dds" value={dds} onChange={(e) => setDds(e.target.value)} placeholder="e.g. 3f2b…-…" />
-        <Button type="submit" className="mt-4" icon={loading === 'byDds' ? Loader2 : Search} disabled={!dds.trim() || !!loading}>
-          {loading === 'byDds' ? 'Searching…' : 'Search TRACES'}
-        </Button>
-      </form>
+
+      {error && (
+        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
+          <p className="flex items-center gap-2 font-semibold"><XCircle aria-hidden="true" size={16} /> {errorText(error)}</p>
+          {hintOf(error) && <p className="mt-1">{hintOf(error)}</p>}
+        </div>
+      )}
+      {statements && (statements.length === 0
+        ? <EmptyState icon={FileSearch} title="TRACES has no statement for this search" text="Check the spelling: the internal reference must match exactly." />
+        : (
+          <section aria-label="Results">
+            <p className="mb-2 text-sm font-medium text-slate-700">{statements.length} statement{statements.length > 1 ? 's' : ''} in TRACES</p>
+            <ul className="space-y-3">
+              {statements.map((st, i) => (
+                <StatementCard key={st.identifier || i} s={st} onUseForVerify={onUseForVerify}
+                  onCheckId={result.kind === 'ref' ? (id) => { onQuery(id); onKind('dds'); onSearch(id, 'dds'); } : null} />
+              ))}
+            </ul>
+          </section>
+        ))}
+    </div>
+  );
+};
+
+/** Colonne de droite pour Search / Verify : où trouver les infos + ses DDS à réutiliser */
+export const DdsHelper = ({ view, history, onPick }) => {
+  const [q, setQ] = useState('');
+  const rows = (history || []).filter((r) => (view === 'verify' ? r.reference_number && r.verification_code : true))
+    .filter((r) => !q.trim() || [r.internal_reference_number, r.dds_identifier, r.reference_number].some((v) => String(v || '').toLowerCase().includes(q.trim().toLowerCase())));
+  const guide = view === 'verify'
+    ? [['Your own statements', 'TRACES gives the reference number and the verification code once it accepts a statement. They are listed below and in My statements (use “Check in TRACES” if they are missing).'],
+      ['A supplier\'s statement', 'Ask your supplier: both codes are on their DDS document and in their TRACES account.'],
+      ['On the DDS PDF', 'Printed at the top of every statement downloaded from TRACES.']]
+    : [['Internal reference', 'The code you typed in step 1 of the statement (e.g. a container or contract number).'],
+      ['DDS identifier', 'The 36-character code TRACES returns after a submission. Copy it from My statements or from the submission result.']];
+  return (
+    <div className="space-y-4">
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900"><CircleHelp aria-hidden="true" size={15} className="text-emerald-700" /> Where to find {view === 'verify' ? 'these codes' : 'what to type'}</h3>
+        <dl className="mt-2 space-y-2 text-sm">
+          {guide.map(([t, d]) => <div key={t}><dt className="font-medium text-slate-800">{t}</dt><dd className="text-slate-600">{d}</dd></div>)}
+        </dl>
+      </div>
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <h3 className="text-sm font-semibold text-slate-900">{view === 'verify' ? 'Use one of your statements' : 'Search one of your statements'}</h3>
+        <input aria-label="Filter your statements" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter…"
+          className="mt-2 block w-full min-h-[40px] rounded-xl border border-slate-300 px-3 text-sm focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/30" />
+        {history === null ? <p className="mt-3 text-sm text-slate-500">Loading…</p>
+          : rows.length === 0 ? <p className="mt-3 text-sm text-slate-500">{view === 'verify' ? 'None of your statements has its codes yet.' : 'No statement yet.'}</p>
+            : (
+              <ul className="nk-scroll mt-2 max-h-[calc(100vh-26rem)] divide-y divide-slate-100 overflow-y-auto">
+                {rows.map((r) => (
+                  <li key={r.id} className="py-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="min-w-0 truncate text-sm font-medium text-slate-900">{r.internal_reference_number}</p>
+                      <StatusBadge status={r.status} />
+                    </div>
+                    {view === 'verify' ? (
+                      <button type="button" onClick={() => onPick({ reference: r.reference_number, code: r.verification_code })}
+                        className="mt-1.5 inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 text-xs font-semibold text-emerald-900 hover:bg-emerald-100">
+                        Use <span className="font-mono">{r.reference_number} · {r.verification_code}</span>
+                      </button>
+                    ) : (
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        <button type="button" onClick={() => onPick({ query: r.internal_reference_number, kind: 'ref' })}
+                          className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-slate-200 px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                          <Hash aria-hidden="true" size={12} /> By reference
+                        </button>
+                        {r.dds_identifier && (
+                          <button type="button" onClick={() => onPick({ query: r.dds_identifier, kind: 'dds' })}
+                            className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-slate-200 px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                            <Fingerprint aria-hidden="true" size={12} /> By DDS ID
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+      </div>
+    </div>
+  );
+};
+
+/** Aide de l'étape en cours (sous le résumé de la nouvelle DDS) */
+export const StepHelp = ({ step }) => {
+  const h = STEP_HELP[step];
+  if (!h) return null;
+  return (
+    <div className="rounded-2xl border border-sky-200 bg-sky-50/60 p-4">
+      <h3 className="flex items-center gap-2 text-sm font-semibold text-sky-950"><CircleHelp aria-hidden="true" size={15} /> {h.title}</h3>
+      <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm text-sky-950/90">{h.points.map((p) => <li key={p}>{p}</li>)}</ul>
     </div>
   );
 };
@@ -176,11 +337,12 @@ export const ConnectionView = ({ data, loading, onCheck }) => {
   const sent = data?.sent_in_envelope || {};
   return (
     <div className="space-y-4">
-      <form className={card} onSubmit={(e) => { e.preventDefault(); onCheck(dds.trim()); }}>
+      <form className={card} noValidate onSubmit={(e) => { e.preventDefault(); if (dds.trim() && !isDdsId(dds)) return; onCheck(dds.trim()); }}>
         <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900"><Globe2 aria-hidden="true" size={16} className="text-emerald-700" /> TRACES connection</h2>
         <p className="mt-1 mb-4 text-sm text-slate-600">The web-service account used to talk to TRACES. Add a DDS identifier to check which operator TRACES attached it to.</p>
         <div className="flex flex-wrap items-end gap-3">
-          <div className="min-w-[260px] flex-1"><InputField label="DDS identifier (optional)" name="identity-dds" value={dds} onChange={(e) => setDds(e.target.value)} /></div>
+          <div className="min-w-[260px] flex-1"><InputField label="DDS identifier (optional)" name="identity-dds" value={dds} onChange={(e) => setDds(e.target.value)}
+            hint={dds.trim() && !isDdsId(dds) ? 'Not a DDS identifier: 36 characters, like 3f2b1c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d.' : undefined} hintTone="warn" /></div>
           <Button type="submit" icon={loading === 'identity' ? Loader2 : ShieldCheck} disabled={!!loading}>{loading === 'identity' ? 'Checking…' : 'Check connection'}</Button>
         </div>
       </form>
