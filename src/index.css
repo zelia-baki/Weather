@@ -92,3 +92,87 @@
 html {
   scroll-behavior: smooth;
 }
+
+/* ══ Nkusu UI ════════════════════════════════════════════════════════════
+   .nk-font : police de l'interface (login, accueil, pages de l'app).
+   .nk-ui   : posée par Layout sur les pages hors Weather / Exchange /
+              E-commerce. Sélecteurs en :where() (spécificité 0) : ce ne
+              sont que des valeurs par défaut, les classes Tailwind des
+              pages gardent la main.
+   ═════════════════════════════════════════════════════════════════════ */
+.nk-font, .nk-ui {
+  font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+:where(.nk-ui) { color: #1e293b; }
+:where(.nk-ui) :where(h1, h2, h3) { letter-spacing: -0.015em; }
+
+/* Champs de formulaire */
+:where(.nk-ui) :where(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), select, textarea) {
+  border-radius: 0.75rem;
+  border: 1px solid #cbd5e1;
+  background-color: #fff;
+  color: #0f172a;
+  min-height: 40px;
+  transition: border-color .15s, box-shadow .15s;
+}
+:where(.nk-ui) :where(input, select, textarea):focus-visible {
+  outline: none;
+  border-color: #047857;
+  box-shadow: 0 0 0 4px rgba(4, 120, 87, .15);
+}
+:where(.nk-ui) :where(input, select, textarea):disabled { background-color: #f1f5f9; color: #64748b; }
+:where(.nk-ui) :where(input[type=checkbox], input[type=radio]) { accent-color: #047857; width: 1rem; height: 1rem; }
+:where(.nk-ui) :where(label) { color: #334155; }
+
+/* Boutons et liens : focus clavier toujours visible */
+:where(.nk-ui) :where(button, a, [role=button]):focus-visible {
+  outline: 2px solid #047857;
+  outline-offset: 2px;
+}
+:where(.nk-ui) :where(button:not(:disabled), [role=button]) { cursor: pointer; }
+
+/* Tableaux .nk-table : classes réelles (et non :where) car le reset global
+   de ThemeProvider (* { padding: 0 }) remettait les cellules à zéro. */
+.nk-table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: .875rem; }
+.nk-table thead th {
+  background: #f8fafc; color: #475569; font-weight: 600; font-size: .75rem;
+  text-transform: uppercase; letter-spacing: .04em; text-align: left;
+  padding: .75rem 1rem; border-bottom: 1px solid #e2e8f0; white-space: nowrap;
+}
+.nk-table tbody td { padding: .875rem 1rem; border-bottom: 1px solid #f1f5f9; color: #334155; vertical-align: middle; }
+.nk-table th.text-right, .nk-table td.text-right { text-align: right; }
+.nk-table th.text-center, .nk-table td.text-center { text-align: center; }
+.nk-table tbody tr { transition: background-color .15s; }
+.nk-table tbody tr:hover { background: #f8fafc; }
+.nk-table tbody tr:last-child td { border-bottom: 0; }
+.nk-table th:first-child, .nk-table td:first-child { padding-left: 1.25rem; }
+.nk-table th:last-child, .nk-table td:last-child { padding-right: 1.25rem; }
+
+/* Tableaux (autres pages) */
+:where(.nk-ui) :where(table) { border-collapse: separate; border-spacing: 0; width: 100%; font-size: .875rem; }
+:where(.nk-ui) :where(thead th) {
+  background: #f8fafc; color: #475569; font-weight: 600; font-size: .75rem;
+  text-transform: uppercase; letter-spacing: .04em; text-align: left;
+  padding: .75rem 1rem; border-bottom: 1px solid #e2e8f0; white-space: nowrap;
+}
+:where(.nk-ui) :where(tbody td) { padding: .75rem 1rem; border-bottom: 1px solid #f1f5f9; color: #334155; }
+:where(.nk-ui) :where(tbody tr):hover { background: #f8fafc; }
+:where(.nk-ui) :where(tbody tr:last-child td) { border-bottom: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .nk-ui *, .nk-font * { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+
+/* Menu « More » en icône seule (cartes compactes) */
+.nk-icon-menu [aria-haspopup] > span {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
+.nk-icon-menu [aria-haspopup] { border-color: transparent; background: transparent; }
+.nk-icon-menu [aria-haspopup]:hover { background: #f1f5f9; }
+
+/* Défilement interne discret (colonnes de la page Crops) */
+.nk-scroll { position: relative; scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; overscroll-behavior: contain; }
+.nk-scroll::-webkit-scrollbar { width: 6px; }
+.nk-scroll::-webkit-scrollbar-track { background: transparent; }
+.nk-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }

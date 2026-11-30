@@ -1,9 +1,10 @@
 // components/TreeManagement/TreeList.jsx
 import React, { useState, useEffect } from 'react';
-import { Edit2, Trash2, MapPin, Download, TrendingUp } from 'lucide-react';
+import { Edit2, Trash2, MapPin, Download, TrendingUp, Trees } from 'lucide-react';
 import { treeService } from './services/treeService';
 import { calculateAgeYears } from './utils/treeCO2Calc';
 import TreeSigmoidChart from './TreeSigmoidChart';
+import { Pagination, EmptyState } from '../../ui/nk';
 
 // Moist Tropical Forest Model (Chave et al. 2014)
 // AGB = 0.0673 * (ρ * D² * H)^0.976
@@ -92,6 +93,7 @@ const TreeList = ({
   onLocate,
   currentPage,
   totalPages,
+  totalTrees,
   onPageChange
 }) => {
   const [growthParamsBySpecies, setGrowthParamsBySpecies] = useState({});
@@ -118,114 +120,78 @@ const TreeList = ({
     });
   };
 
+  const iconBtn = (danger) =>
+    `inline-flex h-9 w-9 items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 disabled:cursor-not-allowed disabled:opacity-40 ${
+      danger ? 'text-slate-500 hover:bg-red-50 hover:text-red-700' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'}`;
+
+  if (!trees.length) {
+    return (
+      <div className="p-4">
+        <EmptyState icon={Trees} title="No trees here yet"
+          text="Add a tree from the map, or import a CSV file." />
+      </div>
+    );
+  }
+
   return (
     <div>
       {selectedTree && (
         <TreeSigmoidChart tree={selectedTree} onClose={() => setSelectedTree(null)} />
       )}
       <div className="overflow-x-auto">
-        <table className="min-w-full bg-white border border-gray-200 rounded-lg">
-          <thead className="bg-gray-50">
+        <table className="nk-table">
+          <thead>
             <tr>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Name
-              </th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Type
-              </th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Forest
-              </th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Height
-              </th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Diameter
-              </th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                AGB (kg)
-              </th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                tCO2e
-              </th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Planted
-              </th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Actions
-              </th>
+              <th scope="col">Tree</th>
+              <th scope="col">Forest</th>
+              <th scope="col" className="text-right">Height</th>
+              <th scope="col" className="text-right">Diameter</th>
+              <th scope="col" className="text-right">AGB (kg)</th>
+              <th scope="col" className="text-right">tCO₂e</th>
+              <th scope="col">Planted</th>
+              <th scope="col" className="text-right"><span className="sr-only">Actions</span></th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-200">
+          <tbody>
             {trees.map(tree => {
               const { agb, co2 } = calculateCO2(tree.diameter, tree.height);
-
               return (
-                <tr key={tree.id} className="hover:bg-gray-50">
-                  <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                    <button
-                      onClick={() => handleShowSigmoid(tree)}
-                      title="Click to see this tree's sigmoid growth curve"
-                      className="flex items-center gap-1.5 hover:text-orange-600 transition-colors"
-                    >
-                      <TrendingUp className="w-3.5 h-3.5 text-orange-400 shrink-0" />
-                      {tree.name}
+                <tr key={tree.id}>
+                  <td>
+                    <button type="button" onClick={() => handleShowSigmoid(tree)}
+                      className="group flex items-center gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 rounded-lg">
+                      <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-100">
+                        <TrendingUp className="h-4 w-4" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block font-semibold text-slate-900 group-hover:text-emerald-800">{tree.name}</span>
+                        <span className="block text-xs text-slate-500">{tree.type || 'Unknown species'} · growth curve</span>
+                      </span>
                     </button>
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                    {tree.type || 'N/A'}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                    {tree.forest_name || 'N/A'}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                    {tree.height}m
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                    {tree.diameter}cm
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                    <span className="font-semibold text-green-700">
-                      {agb}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                    <span className="font-semibold text-blue-700">
-                      {co2}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                    {tree.date_planted || 'Unknown'}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                    <div className="flex gap-2">
-                      <button
-                        onClick={() => onLocate(tree)}
-                        className="text-green-600 hover:text-green-900"
-                        title="Locate on map"
-                      >
-                        <MapPin className="w-5 h-5" />
+                  <td>{tree.forest_name || <span className="text-slate-400">—</span>}</td>
+                  <td className="text-right tabular-nums">{tree.height} m</td>
+                  <td className="text-right tabular-nums">{tree.diameter} cm</td>
+                  <td className="text-right font-semibold tabular-nums text-slate-900">{agb}</td>
+                  <td className="text-right font-semibold tabular-nums text-emerald-800">{co2}</td>
+                  <td className="whitespace-nowrap">{tree.date_planted || <span className="text-slate-400">Unknown</span>}</td>
+                  <td className="text-right">
+                    <div className="flex justify-end gap-0.5">
+                      <button type="button" onClick={() => onLocate(tree)} disabled={!tree.point}
+                        aria-label={`Show ${tree.name} on the map`} title="Show on map" className={iconBtn()}>
+                        <MapPin className="h-4 w-4" />
                       </button>
-                      <button
-                        onClick={() => handleExportTree(tree)}
-                        className="text-cyan-600 hover:text-cyan-900"
-                        title="Export as GeoJSON"
-                      >
-                        <Download className="w-5 h-5" />
+                      <button type="button" onClick={() => handleExportTree(tree)} disabled={!tree.point}
+                        aria-label={`Export ${tree.name} as GeoJSON`} title="Export as GeoJSON" className={iconBtn()}>
+                        <Download className="h-4 w-4" />
                       </button>
-                      <button
-                        onClick={() => onEdit(tree)}
-                        className="text-blue-600 hover:text-blue-900"
-                        title="Edit"
-                      >
-                        <Edit2 className="w-5 h-5" />
+                      <button type="button" onClick={() => onEdit(tree)}
+                        aria-label={`Edit ${tree.name}`} title="Edit" className={iconBtn()}>
+                        <Edit2 className="h-4 w-4" />
                       </button>
-                      <button
-                        onClick={() => onDelete(tree.id)}
-                        className="text-red-600 hover:text-red-900"
-                        title="Delete"
-                      >
-                        <Trash2 className="w-5 h-5" />
+                      <button type="button" onClick={() => onDelete(tree.id)}
+                        aria-label={`Delete ${tree.name}`} title="Delete" className={iconBtn(true)}>
+                        <Trash2 className="h-4 w-4" />
                       </button>
                     </div>
                   </td>
@@ -236,28 +202,10 @@ const TreeList = ({
         </table>
       </div>
 
-      {/* Pagination */}
-      {totalPages > 1 && (
-        <div className="flex justify-center items-center gap-2 mt-6">
-          <button
-            onClick={() => onPageChange(currentPage - 1)}
-            disabled={currentPage === 1}
-            className="px-4 py-2 bg-white text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            Previous
-          </button>
-          <span className="px-4 py-2 text-sm text-gray-700">
-            Page {currentPage} of {totalPages}
-          </span>
-          <button
-            onClick={() => onPageChange(currentPage + 1)}
-            disabled={currentPage === totalPages}
-            className="px-4 py-2 bg-white text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            Next
-          </button>
-        </div>
-      )}
+      <div className="border-t border-slate-100 px-2 pb-2">
+        <Pagination page={currentPage} totalPages={totalPages} total={totalTrees || trees.length}
+          perPage={10} onPage={onPageChange} noun="trees" />
+      </div>
     </div>
   );
 };

@@ -1,207 +1,112 @@
-import React, { useEffect, useState } from 'react';
+import React, { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import parrot from '../img/parrot.jpg';
-
-
-import {
-  FaTree,
-  FaQrcode,
-  FaSeedling,
-  FaCloudSunRain,
-  FaFeather,
-  FaLeaf,
-} from 'react-icons/fa';
 import { jwtDecode } from 'jwt-decode';
-import 'tailwindcss/tailwind.css';
+import {
+  TreePine, Sprout, QrCode, CloudSun, LayoutDashboard, FileCheck2,
+  Users, Lock, ArrowRight, Map, ScanLine,
+} from 'lucide-react';
+import Layout from '../Layout/Layout';
+
+const readUser = () => {
+  try {
+    const sub = jwtDecode(localStorage.getItem('token') || '').sub || {};
+    return {
+      role: sub.user_type || '',
+      isAdmin: !!sub.is_admin,
+      permissions: sub.permissions || {},
+    };
+  } catch {
+    return { role: '', isAdmin: false, permissions: {} };
+  }
+};
+
+const greeting = () => {
+  const h = new Date().getHours();
+  return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+};
 
 const HomePage = () => {
-  const [userRole, setUserRole] = useState(null);
+  const { role, isAdmin, permissions } = useMemo(readUser, []);
+  const can = (...roles) => isAdmin || roles.includes(role);
 
-  useEffect(() => {
-    const token = localStorage.getItem('token');
-    if (token) {
-      const decodedToken = jwtDecode(token);
-      const role = decodedToken.sub?.user_type || '';
-      setUserRole(role);
-    }
-  }, []);
-
-  const cardData = [
-    {
-      Icon: FaTree,
-      title: 'Forest Management',
-      description: 'Manage and monitor your forest areas efficiently.',
-      textColor: 'text-green-700',
-      buttonText: 'Manage Forest',
-      color: 'bg-teal-500',
-      link: '/forestpage',
-      isBlurred: !(userRole === 'admin' || userRole === 'forest'),
-    },
-    {
-      Icon: FaCloudSunRain,
-      title: 'Weather',
-      description: 'Monitor and manage weather data efficiently.',
-      textColor: 'text-blue-700',
-      color: 'bg-blue-500',
-      buttonText: 'View Weather',
-      link: '/weathermapfarm',
-      isBlurred: !(userRole === 'admin' || userRole === 'weather' || userRole === 'farmer'),
-    },
-    {
-      Icon: FaQrcode,
-      title: 'Digital Trace ID',
-      description: 'Generate secure digital marks and certificates.',
-      textColor: 'text-indigo-700',
-      color: 'bg-indigo-500',
-      buttonText: 'Generate Codes',
-      link: '/qr',
-      isBlurred: false,
-    },
-    {
-      Icon: FaLeaf,
-      title: 'Farm Management',
-      description: 'Track and manage your farm data effectively.',
-      textColor: 'text-yellow-700',
-      color: 'bg-yellow-500',
-      buttonText: 'Manage Farm',
-      link: '/farmmanager',
-      isBlurred: !(userRole === 'admin' || userRole === 'farmer'),
-    },
+  // Mêmes règles d'accès que le menu (Layout.jsx) et les routes (App.jsx)
+  const modules = [
+    { Icon: Sprout,          title: 'Farms',          text: 'Farmers, plots, crops and farmer groups.',          to: '/farmmanager',    open: can('farmer'),                         cta: 'Manage farms' },
+    { Icon: TreePine,        title: 'Forests',        text: 'Forest areas, trees and carbon stock.',            to: '/forestpage',     open: can('forest'),                         cta: 'Manage forests' },
+    { Icon: QrCode,          title: 'Digital Trace',  text: 'Produce, export and fertilizer stamps with QR codes.', to: '/qrproduce',  open: can('weather', 'farmer', 'forest'),    cta: 'Create a stamp' },
+    { Icon: FileCheck2,      title: 'EUDR statements', text: 'Due diligence statements sent to TRACES.',        to: '/EUDRSubmission', open: isAdmin || !!permissions.eudr_dds,    cta: 'Open DDS' },
+    { Icon: LayoutDashboard, title: 'Dashboard',      text: 'Key figures across farms, forests and users.',     to: '/userDash',       open: can('weather', 'farmer', 'forest'),    cta: 'View dashboard' },
+    { Icon: CloudSun,        title: 'Weather',        text: 'Forecasts, history and alerts for your farms.',    to: '/weathermapfarm', open: can('weather', 'farmer'),              cta: 'View weather' },
   ];
 
+  const quick = [
+    { Icon: Map,       label: 'Map of all farms', to: '/mapviewall', open: can('farmer') },
+    { Icon: ScanLine,  label: 'Export stamp',     to: '/qrexport',   open: can('weather', 'farmer', 'forest') },
+    { Icon: Users,     label: 'Users',            to: '/usermanager', open: isAdmin },
+  ].filter(q => q.open);
+
   return (
-    <div className="bg-gradient-to-br from-teal-50 via-green-50 to-yellow-50 min-h-screen font-poppins text-gray-800 relative">
-      {/* Plumes de fond */}
-      <div className="absolute top-5 left-5 text-yellow-300 opacity-50 animate-pulse">
-        <FaFeather size={200} />
-      </div>
-      <div className="absolute top-10 right-5 text-blue-300 opacity-40 animate-pulse">
-        <FaFeather size={150} />
-      </div>
-      <div className="absolute top-20 left-20 text-white opacity-60 animate-pulse">
-        <FaFeather size={180} />
-      </div>
-      <div className="absolute top-40 left-40 text-white opacity-50 animate-pulse">
-        <FaFeather size={140} />
-      </div>
-      <div className="absolute bottom-20 right-10 text-white opacity-60 animate-pulse">
-        <FaFeather size={150} />
-      </div>
-
-      {/* Header */}
-      <header className="bg-gradient-to-r from-teal-600 to-blue-700 text-white px-6 py-4 flex items-center justify-between shadow-lg sticky top-0 z-50 backdrop-blur-md bg-opacity-90 w-full">
-        <h1 className="text-4xl font-extrabold flex items-center gap-3 group">
-          <span className="bg-white p-2 rounded-full shadow-md group-hover:rotate-12 group-hover:scale-110 transform transition-all duration-300">
-            <img
-              src={parrot}
-              alt="Nkusu Logo"
-              className="w-16 h-16 rounded-full object-cover"
-            />
-          </span>
-          <span className="group-hover:text-teal-300 transition-all duration-300">
-            Nkusu
-          </span>
-        </h1>
-
-        {/* Navigation */}
-        <nav className="hidden md:flex space-x-8 text-lg font-medium animate-fade-in">
-          {[
-            { label: 'Features', href: '#features' },
-            { label: 'Contact', href: '#contact' },
-          ].map(({ label, href }) => (
-            <a
-              key={label}
-              href={href}
-              className="relative text-white after:absolute after:w-0 after:h-[2px] after:bg-teal-300 after:bottom-0 after:left-1/2 after:transform after:-translate-x-1/2 hover:after:w-full hover:after:left-0 transition-all duration-300"
-            >
-              {label}
-            </a>
-          ))}
-        </nav>
-
-        {/* Get Started Button */}
-        <a
-          href="/login"
-          className="hidden md:inline-block bg-teal-600 hover:bg-teal-500 text-white font-semibold px-6 py-2 rounded-full shadow-md hover:shadow-lg transform hover:scale-105 transition-all duration-300"
-        >
-          Get Started
-        </a>
-      </header>
-
-      {/* Hero Section */}
-      <div className="text-center max-w-6xl mx-auto mt-10">
-        <h2 className="text-5xl font-bold text-teal-700 mb-10 animate-fade-in-up-zoom">
-          Welcome to the Agriyields
-        </h2>
-        <p className="text-lg text-gray-600 max-w-3xl mx-auto mb-8 animate-fade-in-color">
-          Choose an option below to get started:
-        </p>
-      </div>
-
-      {/* Features Section */}
-      <div id="features" className="pt-24">
-        <h2 className="text-4xl font-bold text-teal-700 text-center mb-10">
-          Features
-        </h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-12 max-w-4xl mx-auto px-6">
-          {cardData.map(
-            (
-              { Icon, title, description, textColor, buttonText, color, link, isBlurred },
-              index
-            ) => (
-              <div
-                key={index}
-                className={`flex flex-col items-center p-6 rounded-lg shadow-lg transition-shadow duration-300 bg-white ${
-                  isBlurred ? 'opacity-50 pointer-events-none' : 'hover:shadow-xl'
-                }`}
-              >
-                <div className="flex items-center mb-4">
-                  <div className="flex items-center justify-center w-16 h-16 rounded-full bg-gray-200 mr-4">
-                    <Icon className={`text-3xl ${textColor}`} />
-                  </div>
-                  <h3 className={`text-xl font-semibold ${textColor}`}>{title}</h3>
-                </div>
-                <p className="text-gray-700 text-center mb-4">{description}</p>
-                <a
-                  href={link}
-                  className={`mt-auto px-4 py-2 text-sm font-semibold text-white rounded ${
-                    isBlurred ? 'bg-gray-400' : color
-                  } ${textColor}`}
-                >
-                  {buttonText}
-                </a>
-              </div>
-            )
+    <Layout>
+      <div className="nk-font">
+        <section className="relative mb-8 overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-900 via-emerald-800 to-teal-700 px-6 py-8 text-white sm:px-10 sm:py-10">
+          <div aria-hidden="true" className="absolute -right-24 -top-24 h-72 w-72 rounded-full bg-emerald-400/20 blur-3xl" />
+          <p className="relative text-sm font-medium text-emerald-100/80">{greeting()}</p>
+          <h1 className="relative mt-1 text-3xl font-bold tracking-tight sm:text-4xl">What would you like to work on?</h1>
+          <p className="relative mt-2 max-w-xl text-[15px] text-emerald-50/80">
+            Pick a module below. Locked modules are not enabled on your account.
+          </p>
+          {quick.length > 0 && (
+            <div className="relative mt-6 flex flex-wrap gap-2">
+              {quick.map(({ Icon, label, to }) => (
+                <Link key={to} to={to}
+                  className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-white/10 px-4 text-sm font-semibold ring-1 ring-inset ring-white/20 transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+                  <Icon aria-hidden="true" className="h-4 w-4" /> {label}
+                </Link>
+              ))}
+            </div>
           )}
-        </div>
-      </div>
+        </section>
 
+        <h2 className="mb-4 text-lg font-bold tracking-tight text-slate-900">Modules</h2>
+        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {modules.map(({ Icon, title, text, to, open, cta }) => (
+            <li key={title}>
+              {open ? (
+                <Link to={to}
+                  className="group flex h-full flex-col rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition-colors duration-150 hover:border-emerald-300 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-emerald-600/20">
+                  <span className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-100">
+                    <Icon aria-hidden="true" className="h-6 w-6" />
+                  </span>
+                  <p className="text-base font-bold text-slate-900">{title}</p>
+                  <p className="mt-1 flex-1 text-sm leading-relaxed text-slate-600">{text}</p>
+                  <span className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-800">
+                    {cta}
+                    <ArrowRight aria-hidden="true" className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transform-none" />
+                  </span>
+                </Link>
+              ) : (
+                <div aria-disabled="true"
+                  className="flex h-full flex-col rounded-2xl border border-slate-200 bg-slate-50 p-6">
+                  <span className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-slate-100 text-slate-400">
+                    <Icon aria-hidden="true" className="h-6 w-6" />
+                  </span>
+                  <p className="text-base font-bold text-slate-500">{title}</p>
+                  <p className="mt-1 flex-1 text-sm leading-relaxed text-slate-500">{text}</p>
+                  <span className="mt-5 inline-flex items-center gap-1.5 text-sm font-medium text-slate-500">
+                    <Lock aria-hidden="true" className="h-4 w-4" /> Not enabled on your account
+                  </span>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
 
-            {/* Contact Section */}
-      <div id="contact" className="py-20 bg-gradient-to-tl from-teal-200 to-white mt-20">
-        <h3 className="text-4xl font-bold text-center text-teal-700 mb-10">
-          Contact Us
-        </h3>
-        <p className="text-lg text-gray-600 text-center max-w-3xl mx-auto mb-12">
-          Have a question or want to get in touch? We'd love to hear from you.
+        <p className="mt-8 text-sm text-slate-600">
+          Need access to another module?{' '}
+          <a href="mailto:nkusu@agriyields.com" className="font-semibold text-emerald-800 underline-offset-2 hover:underline">Contact your administrator</a>.
         </p>
-        <div className="flex justify-center gap-8">
-          <a
-            href="mailto:nkusu@agriyields.com"
-            className="bg-teal-500 text-white px-10 py-3 rounded-full font-medium flex items-center gap-2 shadow-lg hover:bg-teal-700 transition-transform transform hover:scale-105"
-          >
-            <FaFeather /> Email Us
-          </a>
-          <a
-            href="/signup"
-            className="bg-white text-teal-600 border border-teal-500 px-10 py-3 rounded-full font-medium flex items-center gap-2 shadow-lg hover:bg-teal-500 hover:text-white transition-transform transform hover:scale-105"
-          >
-            <FaSeedling /> Sign Up
-          </a>
-        </div>
       </div>
-
-    </div>
+    </Layout>
   );
 };
 
