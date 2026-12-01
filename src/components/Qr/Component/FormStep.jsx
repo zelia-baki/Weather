@@ -58,14 +58,15 @@ const FormStep = ({
     );
   };
 
+  // Toutes les cases dans une seule grille (2 colonnes dès md) ; les blocs (fermes, groupes) en pleine largeur
   return (
-    <div className="min-h-[400px]">
+    <div className="grid grid-cols-1 gap-x-4 gap-y-5 md:grid-cols-2">
       {step.fields.map((field, index) => (
-        <div key={index}>
-          {field.type === "group" ? (
-            field.label?.includes("Farm") ? (
-              index === 0 && (
-                farmBlocks.map((farm, farmIndex) => (
+        field.type === "group" ? (
+          field.label?.includes("Farm") ? (
+            index === 0 && (
+              <div key={index} className="space-y-4 md:col-span-2">
+                {farmBlocks.map((farm, farmIndex) => (
                   <FarmBlock
                     key={farmIndex}
                     index={farmIndex}
@@ -81,22 +82,22 @@ const FormStep = ({
                     qtyLabel={farmQtyLabel}
                     qtyKey={farmQtyKey}
                   />
-                ))
-              )
-            ) : (
-              <div className="border border-gray-200 rounded-xl p-4 mb-5 bg-gray-50">
-                <h3 className="text-sm font-semibold text-teal-700 mb-3">{field.label}</h3>
-                <div className="grid grid-cols-1 gap-3">
-                  {field.fields.map(renderField)}
-                </div>
+                ))}
               </div>
             )
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-3">
-              {renderField(field)}
-            </div>
-          )}
-        </div>
+            <fieldset key={index} className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4 md:col-span-2">
+              <legend className="px-1 text-sm font-semibold text-slate-900">{field.label}</legend>
+              <div className="grid grid-cols-1 gap-x-4 gap-y-5 md:grid-cols-2">
+                {field.fields.map(renderField)}
+              </div>
+            </fieldset>
+          )
+        ) : (
+          <div key={index} className={field.type === "textarea" || field.wide ? "md:col-span-2" : ""}>
+            {renderField(field)}
+          </div>
+        )
       ))}
     </div>
   );

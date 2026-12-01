@@ -9,6 +9,8 @@ export const createFormSteps = (farmBlocks, countries, produceCategories, crops,
         { type: "select", name: `farm_${index}_id`,       label: "Farm ID",      required: true  },
         { type: "text",   name: `farm_${index}_phone`,    label: "Phone Number", required: false },
         { type: "select", name: `farm_${index}_district`, label: "District",     required: false },
+        // Quantité de la ferme (poids / quantité appliquée) : requise dès l'étape 1
+        { type: "number", name: `farm_${index}_qty`,      label: "Quantity",     required: true  },
       ],
     })),
   },

@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import StepIndicator  from "../Component/StepIndicator";
+import StampWorkspace, { StampFormCard } from "../Component/StampWorkspace";
 import FormNavigation from "../Component/FormNavigation";
 import FormStep       from "../Component/FormStep";
 import ReceiptPreview from "../Component/ReceiptPreview";
@@ -65,25 +65,18 @@ Batch: ${data.batch_number}
   };
 
   return (
-    // ✅ light-panel on root → fixes all text/label visibility inside
-    <div className="bg-gradient-to-br from-green-50 via-white to-emerald-50 min-h-screen py-8 light-panel">
-      <div className="container mx-auto px-4">
-        <h1 className="text-4xl font-bold mb-8 text-center text-emerald-700">
-          Generate Digital Codes for Tree Cutting
-        </h1>
-
-        <StepIndicator
-          currentStep={currentStep}
-          totalSteps={formSteps.length}
-          stepNames={conservationStepNames}
+    <StampWorkspace type="conservation" title="Forest conservation stamps" stepNames={conservationStepNames}
+      currentStep={currentStep} onStep={setCurrentStep} hasReceipt={!!qrData}
+      preview={
+        <ReceiptPreview
+          qrData={qrData}
+          onDownloadPDF={handleDownloadPDF}
+          isDownloading={isDownloading}
+          downloadError={downloadError}
+          traceHashes={traceHashes}
         />
-
-        <div className="flex gap-8 max-w-7xl mx-auto">
-          <div className="w-1/2">
-            <div className="bg-white p-8 rounded-xl shadow-lg">
-              <h2 className="text-2xl font-semibold mb-6 text-emerald-700">
-                {formSteps[currentStep]?.title}
-              </h2>
+      }>
+      <StampFormCard eyebrow={`Step ${currentStep + 1} of ${formSteps.length}`} title={formSteps[currentStep]?.title}>
 
               <FormStep
                 step={formSteps[currentStep]}
@@ -106,23 +99,8 @@ Batch: ${data.batch_number}
                 onSubmit={handleSubmit}
                 isStepValid={isStepValid()}
               />
-            </div>
-          </div>
-
-          <div className="w-1/2">
-            <div className="sticky top-8">
-              <ReceiptPreview
-                qrData={qrData}
-                onDownloadPDF={handleDownloadPDF}
-                isDownloading={isDownloading}
-                downloadError={downloadError}
-                traceHashes={traceHashes}
-              />
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+      </StampFormCard>
+    </StampWorkspace>
   );
 };
 
