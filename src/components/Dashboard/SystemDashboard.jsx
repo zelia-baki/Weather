@@ -340,7 +340,7 @@ const SystemDashboard = () => {
 
   return (
     <StampWorkspace type={view} title={SECTIONS.find((s) => s.key === view)?.label === 'Overview' ? 'Dashboard' : SECTIONS.find((s) => s.key === view)?.label}
-      eyebrow={admin ? 'Dashboard · whole system' : 'Dashboard · your data'} icon={LayoutDashboard}
+      eyebrow={!data ? 'Dashboard' : admin ? 'Dashboard · whole system' : 'Dashboard · your data'} icon={LayoutDashboard}
       subtitle={data ? `Updated ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}${admin ? '' : ' — only what your account created'}` : 'Loading…'}
       navTitle="Sections" navIcon={LayoutDashboard} navItems={navItems} storageKey="nk_dash" previewTitle="Activity"
       panelExtra={(
