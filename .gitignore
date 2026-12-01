@@ -27,3 +27,9 @@ src/axiosInstance.jsx
 
 tree_front.txt
 package-lock.json
+
+# Build output: made by "yarn build", sent to the server, never committed
+dist/
+
+# Personal deploy script, kept out of the repo
+deploy.ps1
