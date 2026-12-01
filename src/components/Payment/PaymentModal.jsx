@@ -4,6 +4,7 @@ import axiosInstance from "../../axiosInstance";
 import { Dialog } from "@headlessui/react";
 import { motion } from "framer-motion";
 import { showCybersourceCheckout, cybersourceErrorText } from "./cybersourceCheckout";
+import { IS_TUME } from "../../brand";
 
 // =============================================================================
 //  PaymentModal — LE composant de paiement de toute l'application.
@@ -37,10 +38,15 @@ import { showCybersourceCheckout, cybersourceErrorText } from "./cybersourceChec
 //  Une méthode dont les fonctions manquent n'est simplement pas proposée.
 // =============================================================================
 
-const MOBILE_POLL_MS = 3000;
-const MOBILE_MAX_MS = 2 * 60 * 1000;      // l'invite USSD expire bien avant
-const CARD_POLL_MS = 8000;                // minimum 8 s (anti-429 DPO)
+const MOBILE_POLL_MS = 5000;
+const MOBILE_MAX_MS = 3 * 60 * 1000;      // l'invite USSD expire bien avant
+const CARD_POLL_MS = 10000;               // minimum 8 s (anti-429 DPO)
 const CARD_MAX_MS = 5 * 60 * 60 * 1000;   // certains moyens DPO sont lents
+
+// Référence lisible d'une transaction, quelle que soit la forme renvoyée par le provider.
+const referenceOf = (ref) =>
+  typeof ref === "string" || typeof ref === "number" ? String(ref)
+    : ref?.txnId || ref?.transToken || ref?.token || null;
 
 const CURRENCY_LABELS = {
   UGX: "🇺🇬 UGX - Ugandan Shilling",
@@ -157,11 +163,71 @@ const BackLink = ({ onClick }) => (
   </button>
 );
 
+// ── Vérification en cours (façon « Verifying payment ») ─────────────────────
+// Un anneau compte les secondes jusqu'à la prochaine vérification ; chaque
+// tentative est visible, la référence se copie, « Check now » n'attend pas.
+const VerifyRing = ({ seconds, fraction, checking }) => {
+  const r = 44, c = 2 * Math.PI * r;
+  return (
+    <div className="relative mx-auto w-28 h-28">
+      <svg viewBox="0 0 100 100" className="w-28 h-28 -rotate-90">
+        <circle cx="50" cy="50" r={r} fill="none" strokeWidth="6" className="pm-ring-track" stroke="#e5e7eb" />
+        <circle cx="50" cy="50" r={r} fill="none" strokeWidth="6" strokeLinecap="round"
+          className="pm-ring" stroke="#16a34a"
+          strokeDasharray={c} strokeDashoffset={c * (1 - fraction)}
+          style={{ transition: checking ? "none" : "stroke-dashoffset .25s linear" }} />
+      </svg>
+      <div className="absolute inset-0 flex items-center justify-center">
+        {checking
+          ? <Spinner className="h-8 w-8 text-gray-400" />
+          : <span className="pm-count text-4xl font-bold text-gray-900 tabular-nums">{seconds}</span>}
+      </div>
+    </div>
+  );
+};
+
+const CopyRef = ({ value }) => {
+  const [copied, setCopied] = useState(false);
+  if (!value) return null;
+  const copy = () => {
+    navigator.clipboard?.writeText(value).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); });
+  };
+  return (
+    <p className="text-xs text-gray-500 break-all">
+      Transaction ID: <span className="font-mono text-gray-700">{value}</span>{" "}
+      <button type="button" onClick={copy} className="underline hover:text-gray-800">{copied ? "Copied" : "Copy"}</button>
+    </p>
+  );
+};
+
 // ── Habillage boutique ───────────────────────────────────────────────────────
 // Appliqué seulement avec variant="storefront" (panier, abonnements, reçus) :
 // les mêmes couleurs, polices et arrondis que le reste de la boutique. Les
-// autres écrans de la plateforme gardent l'apparence par défaut.
-const STOREFRONT_SKIN = `
+// autres écrans de la plateforme gardent l'apparence par défaut. Sur 2tume,
+// les mêmes règles prennent le bleu nuit et l'orange de la marque.
+const SKIN_TOKENS = IS_TUME
+  ? { ink: "#0b1b2b", inkRgb: "11,27,43", accent: "#d24e0c", accentDark: "#b5420a", accentRgb: "210,78,12",
+      warm: "#b42318", warmRgb: "180,35,24", cream: "#f4f6f9", glowRgb: "210,78,12",
+      body: "'Inter', sans-serif", title: "'Space Grotesk', sans-serif", titleWeight: 700, titleSize: "24px" }
+  : { ink: "#2b1e15", inkRgb: "43,30,21", accent: "#2f5d3a", accentDark: "#264d30", accentRgb: "47,93,58",
+      warm: "#a8642a", warmRgb: "168,100,42", cream: "#f6f5f2", glowRgb: "226,183,124",
+      body: "'Epilogue', sans-serif", title: "'Cormorant Garamond', serif", titleWeight: 500, titleSize: "26px" };
+
+const skinCss = (t) => `
+  .pm-store .pm-ring { stroke: ${t.accent} !important; }
+  .pm-store .pm-ring-track { stroke: rgba(${t.inkRgb},0.08) !important; }
+  .pm-store .pm-count { color: ${t.ink} !important; }
+  .pm-store .border-green-100 { border-color: rgba(${t.accentRgb},0.18) !important; }
+` + STOREFRONT_SKIN_BASE
+  .replaceAll("#2b1e15", t.ink).replaceAll("43,30,21", t.inkRgb)
+  .replaceAll("#2f5d3a", t.accent).replaceAll("#264d30", t.accentDark).replaceAll("47,93,58", t.accentRgb)
+  .replaceAll("#a8642a", t.warm).replaceAll("168,100,42", t.warmRgb)
+  .replaceAll("#f6f5f2", t.cream).replaceAll("226,183,124", t.glowRgb)
+  .replace("font-family: 'Epilogue', sans-serif", `font-family: ${t.body}`)
+  .replace("font-family: 'Cormorant Garamond', serif; font-size: 26px; font-weight: 500",
+    `font-family: ${t.title}; font-size: ${t.titleSize}; font-weight: ${t.titleWeight}`);
+
+const STOREFRONT_SKIN_BASE = `
   .pm-store { background: #ffffff !important; border-radius: 26px !important; font-family: 'Epilogue', sans-serif;
     box-shadow: 0 40px 90px rgba(43,30,21,0.25) !important; }
   .pm-store .pm-head { background: radial-gradient(ellipse 80% 120% at 100% 0%, rgba(226,183,124,0.25), transparent 60%), #f6f5f2 !important;
@@ -202,6 +268,7 @@ const STOREFRONT_SKIN = `
     color: #2b1e15 !important; border-color: rgba(43,30,21,0.15) !important; }
   .pm-store input:focus, .pm-store select:focus { border-color: #2f5d3a !important; box-shadow: 0 0 0 3px rgba(47,93,58,0.14) !important; }
 `;
+const STOREFRONT_SKIN = skinCss(SKIN_TOKENS);
 
 // =============================================================================
 const NO_PRICES = {};
@@ -295,8 +362,17 @@ export default function PaymentModal({
     ? prices[pricedMobile]
     : (quoteReady && !quote.error ? quote.amount : null);
 
+  // ── Vérification : une tentative toutes les `every` ms, visible à l'écran ──
+  const pollCfg = useRef(null);            // { check, ref, every, maxMs, timeoutMessage, started }
+  const checkingRef = useRef(false);
+  const [reference, setReference] = useState(null);
+  const [attempts, setAttempts] = useState(0);
+  const [nextAt, setNextAt] = useState(0);
+  const [checking, setChecking] = useState(false);
+  const [now, setNow] = useState(Date.now());
+
   const stopPolling = () => {
-    if (timer.current) clearInterval(timer.current);
+    if (timer.current) clearTimeout(timer.current);
     timer.current = null;
   };
 
@@ -305,8 +381,9 @@ export default function PaymentModal({
     if (isOpen) {
       setStep("method"); setMethod(null); setMessage(""); setCardUrl(null); setBusy(false);
       setPhone(initialPhone); setEmail(initialEmail); setCybsSession(null);
+      setReference(null); setAttempts(0); setChecking(false);
     }
-    return stopPolling;
+    return () => { stopPolling(); pollCfg.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
 
@@ -353,33 +430,79 @@ export default function PaymentModal({
   const shownCurrency = method ? currencyFor(method) : currency;
 
   // ── Polling commun aux deux passerelles ─────────────────────────────────
-  const poll = (check, ref, every, maxMs, timeoutMessage) => {
-    const started = Date.now();
+  const schedule = (ms) => {
     stopPolling();
-    timer.current = setInterval(async () => {
-      let status = "pending";
-      try {
-        status = normalizeStatus(await check(ref));
-      } catch (err) {
-        // Une erreur réseau ponctuelle n'est pas un échec de paiement.
-        console.warn("[PaymentModal] status check failed, retrying", err);
-      }
-
-      if (status === "paid") {
-        stopPolling();
-        setStep("success");
-        onSuccess?.({ method, ref });
-      } else if (status === "failed") {
-        stopPolling();
-        setMessage("The payment was declined or cancelled. No money was taken.");
-        setStep("failed");
-      } else if (Date.now() - started >= maxMs) {
-        stopPolling();
-        setMessage(timeoutMessage);
-        setStep("failed");
-      }
-    }, every);
+    setNextAt(Date.now() + ms);
+    timer.current = setTimeout(runCheck, ms);
   };
+
+  const runCheck = async () => {
+    const cfg = pollCfg.current;
+    if (!cfg || checkingRef.current) return;
+    stopPolling();
+    checkingRef.current = true;
+    setChecking(true);
+    let status = "pending";
+    try {
+      status = normalizeStatus(await cfg.check(cfg.ref));
+    } catch (err) {
+      // Une erreur réseau ponctuelle n'est pas un échec de paiement.
+      console.warn("[PaymentModal] status check failed, retrying", err);
+    }
+    checkingRef.current = false;
+    if (pollCfg.current !== cfg) return;   // fermé ou relancé entre-temps
+    setChecking(false);
+    setAttempts((n) => n + 1);
+
+    if (status === "paid") {
+      pollCfg.current = null;
+      setStep("success");
+      onSuccess?.({ method, ref: cfg.ref });
+    } else if (status === "failed") {
+      pollCfg.current = null;
+      setMessage("The payment was declined or cancelled. No money was taken.");
+      setStep("failed");
+    } else if (Date.now() - cfg.started >= cfg.maxMs) {
+      // Pas d'échec : l'argent a peut-être été pris. On garde la référence
+      // et l'utilisateur peut relancer la vérification.
+      setMessage(cfg.timeoutMessage);
+      setStep("pending");
+    } else {
+      schedule(cfg.every);
+    }
+  };
+
+  const poll = (check, ref, every, maxMs, timeoutMessage) => {
+    pollCfg.current = { check, ref, every, maxMs, timeoutMessage, started: Date.now() };
+    setReference(referenceOf(ref));
+    setAttempts(0);
+    setChecking(false);
+    schedule(every);
+  };
+
+  const checkNow = () => { if (!checkingRef.current) runCheck(); };
+
+  // « Check again » après le délai : on repart pour un nouveau cycle.
+  const resumePolling = () => {
+    const cfg = pollCfg.current;
+    if (!cfg) return;
+    cfg.started = Date.now();
+    setMessage("");
+    setStep("waiting");
+    runCheck();
+  };
+
+  // L'anneau avance à l'écran entre deux tentatives.
+  useEffect(() => {
+    if (step !== "waiting") return undefined;
+    const id = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(id);
+  }, [step]);
+
+  const cfgEvery = pollCfg.current?.every || 1;
+  const remainingMs = Math.max(0, nextAt - now);
+  const secondsLeft = Math.ceil(remainingMs / 1000);
+  const ringFraction = checking ? 1 : remainingMs / cfgEvery;
 
   const startMobile = async (e) => {
     e.preventDefault();
@@ -478,12 +601,22 @@ export default function PaymentModal({
   }, [step, cybsSession]);
 
   const chooseMethod = (key) => { setMethod(key); setMessage(""); setStep("details"); };
-  const backToMethods = () => { stopPolling(); setMethod(null); setMessage(""); setCybsSession(null); setStep("method"); };
+  const backToMethods = () => { stopPolling(); pollCfg.current = null; setMethod(null); setMessage(""); setCybsSession(null); setStep("method"); };
 
   // Pendant l'attente, un clic hors du modal ne doit pas tout annuler.
-  const handleDialogClose = () => { if (step !== "waiting") onClose?.(); };
+  const handleDialogClose = () => { if (step !== "waiting" && step !== "pending") onClose?.(); };
 
-  const stepIndex = { method: 0, details: 1, cardform: 2, waiting: 2, success: 3, failed: 2 }[step];
+  // Annuler pendant l'attente : si la demande est déjà approuvée sur le
+  // téléphone, l'argent part quand même. On le dit avant d'abandonner le suivi.
+  const cancelWaiting = () => {
+    const ok = window.confirm(
+      "Stop checking this payment?\n\nIf you have already approved it, the money may still be taken. " +
+      "Keep this window open until it is confirmed, or note the transaction ID for support."
+    );
+    if (ok) backToMethods();
+  };
+
+  const stepIndex = { method: 0, details: 1, cardform: 2, waiting: 2, pending: 2, success: 3, failed: 2 }[step];
   const phoneValid = phone.replace(/\D/g, "").length >= 9;
 
   // ── Rendu ───────────────────────────────────────────────────────────────
@@ -501,7 +634,7 @@ export default function PaymentModal({
           {store && <style>{STOREFRONT_SKIN}</style>}
           {/* En-tête : ce qu'on paie et combien, toujours visible */}
           <div className="pm-head bg-gray-900 text-white px-6 pt-5 pb-4">
-            <button onClick={onClose} aria-label="Close"
+            <button onClick={step === "waiting" || step === "pending" ? cancelWaiting : onClose} aria-label="Close"
               className="absolute top-4 right-4 text-white/60 hover:text-white">
               <Icon d={CROSS} />
             </button>
@@ -674,7 +807,73 @@ export default function PaymentModal({
             )}
 
             {/* ── 3. Attente de confirmation ──────────────────────────── */}
-            {step === "waiting" && (
+            {step === "waiting" && method !== "cybersource" && (
+              <div className="text-center space-y-4" aria-live="polite">
+                <p className="font-semibold text-gray-900">
+                  {method === "mobile" ? "Check your phone" : "Complete the payment in the new tab"}
+                </p>
+                <p className="text-sm text-gray-600">
+                  {method === "mobile"
+                    ? <>We sent a payment request to <strong>{phone}</strong>. Enter your Mobile Money PIN to approve it.</>
+                    : <>Keep this page open: it updates as soon as DPO confirms the payment. Some methods can take a while.</>}
+                </p>
+
+                <VerifyRing seconds={secondsLeft} fraction={ringFraction} checking={checking} />
+                <p className="text-sm text-gray-500">
+                  {checking ? "Checking payment status…"
+                    : <>Checking payment status in <strong className="text-gray-800">{secondsLeft}</strong> second{secondsLeft === 1 ? "" : "s"}</>}
+                </p>
+
+                <div className="rounded-xl bg-green-50 border border-green-100 p-3 text-left space-y-1">
+                  <p className="text-sm text-gray-700 flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-green-600 animate-pulse shrink-0" />
+                    {attempts === 0 ? "Waiting for the operator's confirmation…"
+                      : `Payment is still processing. Checking again… (check ${attempts})`}
+                  </p>
+                  <CopyRef value={reference} />
+                </div>
+
+                {method === "card" && cardUrl && (
+                  <a href={cardUrl} target="_blank" rel="noreferrer" className="inline-block text-sm text-blue-600 underline">
+                    The page didn&apos;t open? Open the payment page
+                  </a>
+                )}
+                {message && <p className="text-xs text-gray-500">{message}</p>}
+
+                <button type="button" onClick={checkNow} disabled={checking}
+                  className="w-full border border-gray-300 rounded-xl py-2.5 text-sm font-semibold text-gray-800 hover:bg-gray-50 disabled:opacity-50">
+                  {checking ? "Checking…" : "I've paid, check now"}
+                </button>
+                <button type="button" onClick={cancelWaiting}
+                  className="text-sm text-gray-500 hover:text-gray-800 underline">
+                  Cancel and choose another method
+                </button>
+                <p className="text-xs text-gray-400">An approved payment cannot be cancelled from here.</p>
+              </div>
+            )}
+
+            {/* ── 3b. Toujours pas de réponse après le délai ──────────── */}
+            {step === "pending" && (
+              <div className="text-center space-y-4">
+                <div className="mx-auto w-14 h-14 rounded-full bg-yellow-100 text-yellow-800 flex items-center justify-center text-2xl font-bold">!</div>
+                <p className="font-semibold text-gray-900">No confirmation yet</p>
+                <p className="text-sm text-gray-600">
+                  {message || "The operator has not confirmed the payment yet."} If money was taken from your
+                  account, it will be confirmed when we check again. Keep the transaction ID below.
+                </p>
+                <div className="rounded-xl bg-gray-50 p-3"><CopyRef value={reference} /></div>
+                <button type="button" onClick={resumePolling}
+                  className="w-full bg-gray-900 text-white py-3 rounded-xl font-semibold">
+                  Check again
+                </button>
+                <button type="button" onClick={cancelWaiting}
+                  className="text-sm text-gray-500 hover:text-gray-800 underline">
+                  Choose another method
+                </button>
+              </div>
+            )}
+
+            {step === "waiting" && method === "cybersource" && (
               <div className="text-center space-y-4">
                 <div className="mx-auto w-14 h-14 rounded-full bg-green-50 text-green-600 flex items-center justify-center">
                   <Spinner className="h-7 w-7" />
