@@ -36,6 +36,7 @@ import EUDRSubmitFormForGuest from './components/Guest/EUDRSubmitFormForGuest.js
 
 // ─── Dashboard ────────────────────────────────────────────────────────────────
 import UserDash from './components/Dashboard/UserDashBoard.jsx';
+import SystemDashboard from './components/Dashboard/SystemDashboard.jsx';
 import AlertMessaging from './components/Dashboard/AlertMessaging.jsx';
 import WBIIDashboard from './components/Dashboard/WBIIDashboard.jsx';
 
@@ -408,7 +409,9 @@ const layoutRoutes = [
   { path: '/categorymanager', component: <CategoryManager />, roles: ROLES.ALL },
 
   // Dashboard
-  { path: '/userDash', component: <UserDash />, roles: ROLES.ALL },
+  // Dashboard de tout le système (vue d'ensemble /api/dashboard/overview) ; l'ancien reste accessible
+  { path: '/userDash', component: <SystemDashboard />, roles: ROLES.ALL },
+  { path: '/userDash/classic', component: <UserDash />, roles: ROLES.ALL },
   { path: '/alertmessage', component: <AlertMessaging />, roles: ROLES.ALL },
 
   // EUDR
