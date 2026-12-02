@@ -33,7 +33,8 @@ function ensureLayers(map) {
     id: DOTS, type: "circle", source: SRC,
     filter: ["==", ["geometry-type"], "Point"],
     paint: {
-      "circle-color": "#22c55e", "circle-radius": 7,
+      "circle-color": ["case", ["get", "sel"], "#f59e0b", "#22c55e"],
+      "circle-radius": ["case", ["get", "sel"], 10, 7],
       "circle-stroke-width": 2.5, "circle-stroke-color": "#fff",
     },
   });
@@ -50,7 +51,7 @@ function ensureLayers(map) {
 }
 
 // Rebuild preview: numbered vertices + line (2 pts) or closed polygon (3+)
-function pushPreview(map, pts) {
+function pushPreview(map, pts, sel = null) {
   if (!map) return;
   const run = () => {
     ensureLayers(map);
@@ -58,7 +59,7 @@ function pushPreview(map, pts) {
     pts.forEach((pt, i) =>
       features.push({
         type: "Feature",
-        properties: { n: String(i + 1) },
+        properties: { n: String(i + 1), sel: i === sel },
         geometry: { type: "Point", coordinates: pt },
       })
     );
@@ -117,28 +118,37 @@ const Toast = ({ notification, onDismiss }) => {
   );
 };
 
-const CoordRow = ({ index, coord, onRemove, onFocus, isAutoClose }) => (
-  <div onClick={onFocus} title={onFocus ? "Show on map" : undefined} style={{
-    cursor: onFocus ? "pointer" : "default",
+const CoordRow = ({ index, coord, onRemove, onFocus, isAutoClose: hl, active, draggable }) => {
+  const isAutoClose = hl && !active;
+  hl = hl || active;
+  return (
+  <div onClick={onFocus} role={onFocus ? "button" : undefined} tabIndex={onFocus ? 0 : undefined}
+    draggable={draggable || undefined}
+    onDragStart={draggable ? (e => { e.dataTransfer.setData("text/x-point-index", String(index)); e.dataTransfer.effectAllowed = "move"; }) : undefined}
+    aria-pressed={onFocus ? Boolean(active) : undefined}
+    onKeyDown={e => { if (onFocus && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onFocus(); } }}
+    title={onFocus ? (active ? "Click on the map to move this point · Esc to cancel" : "Drag onto the map, or click then click on the map, to move it") : undefined}
+    style={{
+    cursor: draggable ? "grab" : onFocus ? "pointer" : "default",
     display: "flex", alignItems: "center", gap: 8,
     padding: "6px 10px", borderRadius: 6, marginBottom: 4,
-    background: isAutoClose ? "rgba(234,179,8,.07)" : "rgba(34,197,94,.06)",
-    border: `1px solid ${isAutoClose ? "rgba(234,179,8,.25)" : "rgba(34,197,94,.15)"}`,
+    background: hl ? "rgba(234,179,8,.07)" : "rgba(34,197,94,.06)",
+    border: `1px solid ${hl ? "rgba(234,179,8,.25)" : "rgba(34,197,94,.15)"}`,
   }}>
     <span style={{
       width: 20, height: 20, borderRadius: "50%", flexShrink: 0,
-      background: isAutoClose ? "rgba(234,179,8,.2)" : "rgba(34,197,94,.2)",
-      border: `1px solid ${isAutoClose ? "rgba(234,179,8,.4)" : "rgba(34,197,94,.4)"}`,
+      background: hl ? "rgba(234,179,8,.2)" : "rgba(34,197,94,.2)",
+      border: `1px solid ${hl ? "rgba(234,179,8,.4)" : "rgba(34,197,94,.4)"}`,
       display: "flex", alignItems: "center", justifyContent: "center",
       fontSize: 9, fontWeight: 700,
-      color: isAutoClose ? "#fbbf24" : "#4ade80",
+      color: hl ? "#fbbf24" : "#4ade80",
       fontFamily: "'DM Mono',monospace",
     }}>
       {isAutoClose ? "↩" : index + 1}
     </span>
     <span style={{
       flex: 1, fontFamily: "'DM Mono',monospace", fontSize: 11,
-      color: isAutoClose ? "rgba(251,191,36,.6)" : "#a3e4b0",
+      color: hl ? "#fde68a" : "#a3e4b0",
     }}>
       {parseFloat(coord[0]).toFixed(6)}, {parseFloat(coord[1]).toFixed(6)}
       {isAutoClose && (
@@ -155,7 +165,8 @@ const CoordRow = ({ index, coord, onRemove, onFocus, isAutoClose }) => (
       >×</button>
     )}
   </div>
-);
+  );
+};
 
 const NumInput = ({ label, value, onChange, placeholder }) => (
   <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
@@ -241,6 +252,10 @@ const MapboxExample = ({ ownerId, ownerType, geolocation: geoProp, height } = {}
   const modeRef   = useRef("draw");
   const ptsRef    = useRef([]);
   const sketchRef = useRef([]);   // clics d'un tracé pas encore fermé
+  // Point choisi dans la liste : le prochain clic sur la carte le déplace là
+  const [moving, setMovingState] = useState(null);
+  const movingRef = useRef(null);
+  const setMoving = (i) => { movingRef.current = i; setMovingState(i); };
   useEffect(() => { modeRef.current = mode; }, [mode]);
   useEffect(() => { ptsRef.current = pts; }, [pts]);
 
@@ -281,6 +296,7 @@ const MapboxExample = ({ ownerId, ownerType, geolocation: geoProp, height } = {}
     const prev = ptsRef.current;
     if (sameRing(prev, next)) return;
     setHistory(h => [...h.slice(-49), prev]);
+    setMoving(null);
     ptsRef.current = next;
     setPts(next);
     if (modeRef.current === "draw" && syncDraw) loadIntoDraw(next);
@@ -357,14 +373,52 @@ const MapboxExample = ({ ownerId, ownerType, geolocation: geoProp, height } = {}
       const target = e.features?.length === 1 ? e.features[0]
         : !e.features?.length && draw().getAll().features.length === 1 ? draw().getAll().features[0] : null;
       if (!target) return;
-      setTimeout(() => { try { draw().changeMode("direct_select", { featureId: target.id }); } catch (_) {} }, 0);
+      setTimeout(() => {
+        // le contour a pu être remplacé entre-temps (déplacement d'un point, annuler…)
+        if (draw().getMode() !== "simple_select" || !draw().get(target.id)) return;
+        try { draw().changeMode("direct_select", { featureId: target.id }); } catch (_) {}
+      }, 0);
     };
     const onClick = (e) => {
+      const mi = movingRef.current;
+      if (mi != null && ptsRef.current[mi]) {
+        commit(ptsRef.current.map((p, i) => (i === mi ? [e.lngLat.lng, e.lngLat.lat] : p)));
+        return;
+      }
       if (modeRef.current === "draw" && draw()?.getMode() === "draw_polygon") {
         sketchRef.current = [...sketchRef.current, [e.lngLat.lng, e.lngLat.lat]];
       }
     };
     const onModeChange = (e) => { if (e.mode !== "draw_polygon") sketchRef.current = []; };
+
+    // Mode manuel : les points numérotés se déplacent à la souris / au doigt
+    const dotAt = (e) => {
+      if (modeRef.current !== "manual" || !map.getLayer(DOTS)) return null;
+      const f = map.queryRenderedFeatures(e.point, { layers: [DOTS] })[0];
+      return f ? Number(f.properties.n) - 1 : null;
+    };
+    const onDotDown = (e) => {
+      const idx = dotAt(e);
+      if (idx == null || (e.originalEvent?.touches?.length ?? 1) !== 1) return;
+      e.preventDefault(); // pas de déplacement de la carte pendant le glisser
+      let temp = ptsRef.current;
+      map.getCanvas().style.cursor = "grabbing";
+      const move = (ev) => {
+        temp = temp.map((p, i) => (i === idx ? [ev.lngLat.lng, ev.lngLat.lat] : p));
+        pushPreview(map, temp, idx);
+      };
+      const up = () => {
+        map.off("mousemove", move); map.off("touchmove", move);
+        map.getCanvas().style.cursor = "";
+        if (temp !== ptsRef.current) commit(temp);
+      };
+      map.on("mousemove", move); map.on("touchmove", move);
+      map.once("mouseup", up); map.once("touchend", up);
+    };
+    const onHover = (e) => {
+      if (modeRef.current !== "manual" || movingRef.current != null) return;
+      map.getCanvas().style.cursor = dotAt(e) != null ? "grab" : "";
+    };
 
     map.on("draw.create", onCreate);
     map.on("draw.update", onUpdate);
@@ -372,7 +426,13 @@ const MapboxExample = ({ ownerId, ownerType, geolocation: geoProp, height } = {}
     map.on("draw.selectionchange", onSelection);
     map.on("draw.modechange", onModeChange);
     map.on("click", onClick);
+    map.on("mousedown", onDotDown);
+    map.on("touchstart", onDotDown);
+    map.on("mousemove", onHover);
     return () => {
+      map.off("mousedown", onDotDown);
+      map.off("touchstart", onDotDown);
+      map.off("mousemove", onHover);
       map.off("draw.create", onCreate);
       map.off("draw.update", onUpdate);
       map.off("draw.delete", onDelete);
@@ -391,8 +451,14 @@ const MapboxExample = ({ ownerId, ownerType, geolocation: geoProp, height } = {}
 
   // ── Aperçu en mode manuel ──────────────────────────────────────────────────
   useEffect(() => {
-    if (mode === "manual") pushPreview(mapRef.current, pts);
-  }, [pts, mode]);
+    if (mode === "manual") pushPreview(mapRef.current, pts, moving);
+  }, [pts, mode, moving]);
+
+  // Curseur en croix tant qu'un point attend sa nouvelle place
+  useEffect(() => {
+    const canvas = mapRef.current?.getCanvas();
+    if (canvas) canvas.style.cursor = moving != null ? "crosshair" : "";
+  }, [moving]);
 
   // ── Changement de mode : on garde le travail en cours ──────────────────────
   const switchMode = (next) => {
@@ -400,6 +466,7 @@ const MapboxExample = ({ ownerId, ownerType, geolocation: geoProp, height } = {}
     const map  = mapRef.current;
     const draw = drawRef.current;
     modeRef.current = next;
+    setMoving(null);
 
     if (next === "manual") {
       // un tracé commencé mais pas fermé devient la liste de points
@@ -446,8 +513,27 @@ const MapboxExample = ({ ownerId, ownerType, geolocation: geoProp, height } = {}
     }
   };
 
-  const focusPoint = (idx) => {
-    mapRef.current?.easeTo({ center: pts[idx], zoom: Math.max(mapRef.current.getZoom(), 17), duration: 500 });
+  // Ligne de la liste lâchée sur la carte : le point va là
+  const handleDropOnMap = (e) => {
+    const idx = parseInt(e.dataTransfer.getData("text/x-point-index"), 10);
+    const map = mapRef.current;
+    if (!map || Number.isNaN(idx) || !pts[idx]) return;
+    e.preventDefault();
+    const r = map.getCanvasContainer().getBoundingClientRect();
+    const { lng, lat } = map.unproject([e.clientX - r.left, e.clientY - r.top]);
+    commit(pts.map((p, i) => (i === idx ? [lng, lat] : p)));
+  };
+
+  // Clic sur une coordonnée : on la sélectionne (re-clic = annuler), la carte la montre
+  const selectPoint = (idx) => {
+    const map = mapRef.current;
+    if (moving === idx) { setMoving(null); if (mode === "draw") loadIntoDraw(pts); return; }
+    setMoving(idx);
+    if (map && !map.getBounds().contains(pts[idx])) map.easeTo({ center: pts[idx], duration: 500 });
+    if (mode === "draw" && pts.length >= 3) {
+      const f = drawRef.current?.getAll().features[0];
+      try { if (f) drawRef.current.changeMode("direct_select", { featureId: f.id, coordPath: `0.${idx}` }); } catch (_) {}
+    }
   };
 
   const handleUndo = () => {
@@ -472,6 +558,7 @@ const MapboxExample = ({ ownerId, ownerType, geolocation: geoProp, height } = {}
   // Ctrl+Z = Annuler (sauf pendant la saisie dans un champ)
   useEffect(() => {
     const onKey = (e) => {
+      if (e.key === "Escape" && movingRef.current != null) { setMoving(null); return; }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !e.target.closest?.("input,textarea")) {
         e.preventDefault();
         handleUndo();
@@ -544,7 +631,29 @@ const MapboxExample = ({ ownerId, ownerType, geolocation: geoProp, height } = {}
       <div style={{ position: "relative", width: "100%", height: height || "100vh" }}>
 
         {/* Map */}
-        <div ref={mapContainerRef} style={{ position: "absolute", inset: 0 }}/>
+        <div ref={mapContainerRef} style={{ position: "absolute", inset: 0 }}
+          onDragOver={e => { if (e.dataTransfer.types.includes("text/x-point-index")) { e.preventDefault(); e.dataTransfer.dropEffect = "move"; } }}
+          onDrop={handleDropOnMap}/>
+
+        {/* Point en attente de sa nouvelle place */}
+        {moving != null && (
+          <div role="status" style={{
+            position: "absolute", top: 16, left: "50%", transform: "translateX(-50%)", zIndex: 30,
+            display: "flex", alignItems: "center", gap: 10, padding: "8px 8px 8px 14px",
+            borderRadius: 999, background: "rgba(8,22,14,.92)", border: "1px solid rgba(245,158,11,.5)",
+            color: "#fde68a", fontFamily: "'DM Sans',sans-serif", fontSize: 12.5, fontWeight: 500,
+            boxShadow: "0 8px 24px rgba(0,0,0,.35)", whiteSpace: "nowrap",
+          }}>
+            <span style={{ width: 20, height: 20, borderRadius: "50%", background: "#f59e0b", color: "#1c1917",
+              display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, fontWeight: 700,
+              fontFamily: "'DM Mono',monospace" }}>{moving + 1}</span>
+            Click on the map to move point {moving + 1} there
+            <button onClick={() => { setMoving(null); if (mode === "draw") loadIntoDraw(pts); }} style={{
+              minHeight: 28, padding: "0 10px", borderRadius: 999, border: "1px solid rgba(255,255,255,.2)",
+              background: "transparent", color: "#fff", cursor: "pointer", fontSize: 12,
+            }}>Cancel (Esc)</button>
+          </div>
+        )}
 
         {/* Toast */}
         <Toast notification={notification} onDismiss={() => setNotification(null)}/>
@@ -644,7 +753,7 @@ const MapboxExample = ({ ownerId, ownerType, geolocation: geoProp, height } = {}
                       <strong style={{ color: "#4ade80" }}>Drag</strong> a point to move it ·
                       drag a <strong style={{ color: "#4ade80" }}>middle dot</strong> to add one ·
                       click a point then <kbd style={kbd}>Del</kbd> or 🗑 to delete it.
-                      Or use × in the list below.
+                      Or click a point in the list, then click on the map to move it there.
                     </>
                   ) : (
                     <>
@@ -663,7 +772,7 @@ const MapboxExample = ({ ownerId, ownerType, geolocation: geoProp, height } = {}
                     border: "1px solid rgba(59,130,246,.15)", borderRadius: 8,
                     padding: "8px 10px", marginBottom: 10,
                     fontSize: 11.5, color: "rgba(147,197,253,.75)", lineHeight: 1.5 }}>
-                    Type each corner, then <kbd style={kbd}>Enter</kbd>. The polygon closes itself.
+                    Type each corner, then <kbd style={kbd}>Enter</kbd>. Drag the numbered points on the map to adjust them.
                   </div>
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
                     <NumInput label="Longitude" value={lngInput} onChange={setLngInput}
@@ -737,7 +846,7 @@ const MapboxExample = ({ ownerId, ownerType, geolocation: geoProp, height } = {}
                   <>
                     {activePts.map((coord, i) => (
                       <CoordRow key={i} index={i} coord={coord}
-                        onRemove={handleRemovePoint} onFocus={() => focusPoint(i)}
+                        onRemove={handleRemovePoint} onFocus={() => selectPoint(i)} active={moving === i} draggable
                         isAutoClose={false}/>
                     ))}
                   </>
