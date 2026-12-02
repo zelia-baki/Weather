@@ -75,13 +75,12 @@ function pushPreview(map, pts) {
     }
     map.getSource(SRC)?.setData({ type: "FeatureCollection", features });
   };
-  if (map.isStyleLoaded()) run();
-  else map.once("style.load", run);
+  // isStyleLoaded() est faux tant que des tuiles chargent : on essaie, sinon au prochain "idle"
+  try { run(); } catch (_) { map.once("idle", () => { try { run(); } catch (__) { /* carte fermée */ } }); }
 }
 
 function wipePreview(map) {
-  if (!map?.isStyleLoaded() || !map.getSource(SRC)) return;
-  map.getSource(SRC).setData({ type: "FeatureCollection", features: [] });
+  try { map?.getSource(SRC)?.setData({ type: "FeatureCollection", features: [] }); } catch (_) { /* style pas prêt */ }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -118,8 +117,9 @@ const Toast = ({ notification, onDismiss }) => {
   );
 };
 
-const CoordRow = ({ index, coord, onRemove, isAutoClose }) => (
-  <div style={{
+const CoordRow = ({ index, coord, onRemove, onFocus, isAutoClose }) => (
+  <div onClick={onFocus} title={onFocus ? "Show on map" : undefined} style={{
+    cursor: onFocus ? "pointer" : "default",
     display: "flex", alignItems: "center", gap: 8,
     padding: "6px 10px", borderRadius: 6, marginBottom: 4,
     background: isAutoClose ? "rgba(234,179,8,.07)" : "rgba(34,197,94,.06)",
@@ -146,7 +146,8 @@ const CoordRow = ({ index, coord, onRemove, isAutoClose }) => (
       )}
     </span>
     {!isAutoClose && (
-      <button onClick={() => onRemove(index)} title="Remove"
+      <button onClick={e => { e.stopPropagation(); onRemove(index); }}
+        title={`Delete point ${index + 1}`} aria-label={`Delete point ${index + 1}`}
         style={{ background: "none", border: "none", color: "rgba(239,68,68,.5)",
           cursor: "pointer", fontSize: 14, padding: "0 2px", lineHeight: 1 }}
         onMouseEnter={e => (e.target.style.color = "#ef4444")}
@@ -185,6 +186,32 @@ const NumInput = ({ label, value, onChange, placeholder }) => (
   </div>
 );
 
+// Anneau ouvert (sans point de fermeture), sans doublons consécutifs
+const openRing = (coords) => {
+  const ring = (coords || []).map(c => [Number(c[0]), Number(c[1])])
+    .filter((c, i, a) => i === 0 || c[0] !== a[i - 1][0] || c[1] !== a[i - 1][1]);
+  if (ring.length >= 2) {
+    const [f, l] = [ring[0], ring[ring.length - 1]];
+    if (f[0] === l[0] && f[1] === l[1]) ring.pop();
+  }
+  return ring;
+};
+const closedRing = (pts) => [...pts, pts[0]];
+const sameRing = (a, b) => a.length === b.length && a.every((p, i) => p[0] === b[i][0] && p[1] === b[i][1]);
+const ringArea = (pts) => {
+  if (pts.length < 3) return null;
+  try {
+    return Math.round(turf.area({ type: "Feature", geometry: { type: "Polygon", coordinates: [closedRing(pts)] } }));
+  } catch { return null; }
+};
+
+// geolocation de la ferme : "lat,lng" (ex. "0.72, 31.73") ; inversé si visiblement "lng,lat"
+const parseGeolocation = (geo) => {
+  const [a, b] = String(geo || "").split(",").map(s => parseFloat(s));
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return null;
+  return Math.abs(a) > 90 ? [a, b] : [b, a]; // → [lng, lat]
+};
+
 // ─────────────────────────────────────────────────────────────────────────────
 // MAIN COMPONENT
 // ─────────────────────────────────────────────────────────────────────────────
@@ -195,17 +222,13 @@ const MapboxExample = ({ ownerId, ownerType, geolocation: geoProp, height } = {}
   const owner_type  = ownerType ?? location.state?.owner_type;
   const geolocation = geoProp ?? location.state?.geolocation;
 
-  let longitude = "32.5825";
-  let latitude  = "0.3476";
-  if (geolocation?.includes(",")) {
-    [longitude, latitude] = geolocation.split(",").map(s => s.trim());
-  }
+  const [longitude, latitude] = (parseGeolocation(geolocation) || [32.5825, 0.3476]).map(String);
 
-  // draw mode: coords come from MapboxDraw (already a closed ring)
-  const [drawCoords, setDrawCoords] = useState([]);
-
-  // manual mode: coords added one by one
-  const [manualPts, setManualPts] = useState([]);
+  // Une seule liste de sommets pour les deux modes : changer de mode ne perd rien
+  const [pts,       setPts]       = useState([]);   // anneau ouvert [[lng, lat], ...]
+  const [savedPts,  setSavedPts]  = useState([]);   // dernier contour enregistré
+  const [history,   setHistory]   = useState([]);   // pour Annuler
+  const [loading,   setLoading]   = useState(Boolean(owner_type && owner_id));
   const [lngInput,  setLngInput]  = useState("");
   const [latInput,  setLatInput]  = useState("");
 
@@ -214,73 +237,179 @@ const MapboxExample = ({ ownerId, ownerType, geolocation: geoProp, height } = {}
   const [panelOpen,    setPanelOpen]    = useState(true);
   const [saving,       setSaving]       = useState(false);
 
-  // ref so the onPolygonChange closure always reads the latest mode
-  const modeRef = useRef("draw");
+  // refs lues par les écouteurs Mapbox (enregistrés une seule fois)
+  const modeRef   = useRef("draw");
+  const ptsRef    = useRef([]);
+  const sketchRef = useRef([]);   // clics d'un tracé pas encore fermé
   useEffect(() => { modeRef.current = mode; }, [mode]);
+  useEffect(() => { ptsRef.current = pts; }, [pts]);
 
-  // ── Map init ───────────────────────────────────────────────────────────────
-  // Destructure mapRef + drawRef so we can drive the map from this component
-  const { mapContainerRef, mapRef, drawRef, roundedArea } = useMapbox({
-    longitude,
-    latitude,
-    onPolygonChange: (coords) => {
-      // coords = data.features[0].geometry.coordinates  ← already closed by MapboxDraw
-      if (modeRef.current === "draw") setDrawCoords(coords[0] || []);
-    },
-    onPlaceSelect: () => {},
+  const { mapContainerRef, mapRef, drawRef } = useMapbox({ longitude, latitude, onPlaceSelect: () => {} });
+
+  // map.loaded() redevient faux pendant le chargement des tuiles : on retient le 1er "load"
+  const readyRef = useRef({ map: null, queue: [] });
+  const whenMapReady = (fn) => {
+    const map = mapRef.current;
+    if (!map) return;
+    const r = readyRef.current;
+    if (r.map !== map) { r.map = map; r.ready = false; r.queue = []; map.once("load", () => {
+      if (r.map !== map) return;
+      r.ready = true; r.queue.splice(0).forEach(f => f(map));
+    }); }
+    if (r.ready || map._loaded) { r.ready = true; fn(map); } else r.queue.push(fn);
+  };
+
+  // Met le contour dans l'outil de dessin, sommets prêts à être déplacés / supprimés
+  const loadIntoDraw = (ring) => whenMapReady((map) => {
+    const draw = drawRef.current;
+    if (!draw) return;
+    sketchRef.current = [];
+    draw.deleteAll();
+    if (ring.length >= 3) {
+      wipePreview(map);
+      const [id] = draw.add({ type: "Feature", properties: {},
+        geometry: { type: "Polygon", coordinates: [closedRing(ring)] } });
+      draw.changeMode("direct_select", { featureId: id });
+    } else {
+      pushPreview(map, ring); // 1–2 points gardés en aperçu
+      draw.changeMode("draw_polygon");
+    }
   });
 
-  // ── Derived values ─────────────────────────────────────────────────────────
-  const activePts = mode === "draw" ? drawCoords : manualPts;
+  // Tout changement passe ici : historique + carte synchronisée
+  const commit = (next, { syncDraw = true } = {}) => {
+    const prev = ptsRef.current;
+    if (sameRing(prev, next)) return;
+    setHistory(h => [...h.slice(-49), prev]);
+    ptsRef.current = next;
+    setPts(next);
+    if (modeRef.current === "draw" && syncDraw) loadIntoDraw(next);
+  };
 
-  // draw: MapboxDraw needs ≥4 coords (3 unique + closing duplicate)
-  // manual: we need ≥3 unique points and we'll close it ourselves
-  const isValid = mode === "draw" ? activePts.length >= 4 : activePts.length >= 3;
+  const fitTo = (ring, duration = 0) => {
+    const map = mapRef.current;
+    if (!map || !ring.length) return;
+    if (ring.length === 1) { map.jumpTo({ center: ring[0], zoom: 16 }); return; }
+    const bounds = ring.reduce((b, c) => b.extend(c), new mapboxgl.LngLatBounds(ring[0], ring[0]));
+    map.fitBounds(bounds, {
+      padding: { top: 60, bottom: 60, left: panelOpen ? 340 : 80, right: 60 },
+      duration, maxZoom: 18,
+    });
+  };
 
-  // Show closing-point row when manual ring is not yet closed
-  const needsAutoClose =
-    mode === "manual" && manualPts.length >= 3 &&
-    (manualPts[0]?.[0] !== manualPts[manualPts.length - 1]?.[0] ||
-     manualPts[0]?.[1] !== manualPts[manualPts.length - 1]?.[1]);
-
-  // Live area for manual mode
-  const manualArea = (() => {
-    if (mode !== "manual" || manualPts.length < 3) return null;
-    try {
-      const ring = [...manualPts];
-      const [fx, fy] = ring[0], [lx, ly] = ring[ring.length - 1];
-      if (fx !== lx || fy !== ly) ring.push([fx, fy]);
-      return Math.round(turf.area({
-        type: "Feature",
-        geometry: { type: "Polygon", coordinates: [ring] },
-      }));
-    } catch { return null; }
-  })();
-
-  const displayArea = mode === "manual" ? manualArea : (roundedArea ?? null);
-
-  // ── Sync manual pts → map preview ──────────────────────────────────────────
+  // ── Contour existant : affiché tout de suite, en mode édition ──────────────
   useEffect(() => {
-    if (mode !== "manual") return;
-    pushPreview(mapRef.current, manualPts);
-  }, [manualPts, mode]);
+    if (!owner_type || !owner_id) return;
+    let alive = true;
+    axiosInstance.get(`/api/points/getbyownerid/${owner_type}/${owner_id}`)
+      .then(({ data }) => {
+        if (!alive) return;
+        const ring = openRing([...(data.points || [])]
+          .sort((a, b) => a.id - b.id)
+          .map(p => [p.longitude, p.latitude]));
+        ptsRef.current = ring;
+        setPts(ring); setSavedPts(ring); setHistory([]);
+        if (ring.length) {
+          whenMapReady(() => fitTo(ring));
+          loadIntoDraw(ring);
+        } else {
+          whenMapReady(map => map.jumpTo({ center: [Number(longitude), Number(latitude)], zoom: 15 }));
+        }
+      })
+      .catch(() => alive && setNotification({ type: "error", message: "Could not load the current boundary." }))
+      .finally(() => alive && setLoading(false));
+    return () => { alive = false; };
+  }, [owner_type, owner_id]);
 
-  // ── Mode switch ────────────────────────────────────────────────────────────
+  // ── Écouteurs de l'outil de dessin ─────────────────────────────────────────
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const draw = () => drawRef.current;
+    const polygonOf = (e) => e.features?.find(f => f.geometry?.type === "Polygon");
+
+    const onCreate = (e) => {
+      const f = polygonOf(e);
+      if (!f) return;
+      sketchRef.current = [];
+      if (modeRef.current !== "draw") { modeRef.current = "draw"; setMode("draw"); }
+      // un seul contour : le nouveau remplace l'ancien
+      draw().getAll().features.filter(x => x.id !== f.id).forEach(x => draw().delete(x.id));
+      wipePreview(map);
+      commit(openRing(f.geometry.coordinates[0]), { syncDraw: false });
+      setTimeout(() => { try { draw().changeMode("direct_select", { featureId: f.id }); } catch (_) {} }, 0);
+    };
+    const onUpdate = (e) => {
+      const f = polygonOf(e);
+      if (f) commit(openRing(f.geometry.coordinates[0]), { syncDraw: false });
+    };
+    const onDelete = () => {
+      if (modeRef.current !== "draw") return;
+      if (!draw().getAll().features.length) {
+        commit([], { syncDraw: false });
+        setTimeout(() => { try { draw().changeMode("draw_polygon"); } catch (_) {} }, 0);
+      }
+    };
+    // Un clic sur le contour ouvre directement l'édition des sommets
+    // et un clic à côté ne le désélectionne pas : les poignées restent visibles
+    const onSelection = (e) => {
+      if (modeRef.current !== "draw" || draw().getMode() !== "simple_select") return;
+      const target = e.features?.length === 1 ? e.features[0]
+        : !e.features?.length && draw().getAll().features.length === 1 ? draw().getAll().features[0] : null;
+      if (!target) return;
+      setTimeout(() => { try { draw().changeMode("direct_select", { featureId: target.id }); } catch (_) {} }, 0);
+    };
+    const onClick = (e) => {
+      if (modeRef.current === "draw" && draw()?.getMode() === "draw_polygon") {
+        sketchRef.current = [...sketchRef.current, [e.lngLat.lng, e.lngLat.lat]];
+      }
+    };
+    const onModeChange = (e) => { if (e.mode !== "draw_polygon") sketchRef.current = []; };
+
+    map.on("draw.create", onCreate);
+    map.on("draw.update", onUpdate);
+    map.on("draw.delete", onDelete);
+    map.on("draw.selectionchange", onSelection);
+    map.on("draw.modechange", onModeChange);
+    map.on("click", onClick);
+    return () => {
+      map.off("draw.create", onCreate);
+      map.off("draw.update", onUpdate);
+      map.off("draw.delete", onDelete);
+      map.off("draw.selectionchange", onSelection);
+      map.off("draw.modechange", onModeChange);
+      map.off("click", onClick);
+    };
+  }, []);
+
+  // ── Derived values ─────────────────────────────────────────────────────────
+  const activePts   = pts;
+  const isValid     = pts.length >= 3;
+  const dirty       = !sameRing(pts, savedPts);
+  const displayArea = ringArea(pts);
+  const savedArea   = ringArea(savedPts);
+
+  // ── Aperçu en mode manuel ──────────────────────────────────────────────────
+  useEffect(() => {
+    if (mode === "manual") pushPreview(mapRef.current, pts);
+  }, [pts, mode]);
+
+  // ── Changement de mode : on garde le travail en cours ──────────────────────
   const switchMode = (next) => {
     if (next === mode) return;
     const map  = mapRef.current;
     const draw = drawRef.current;
+    modeRef.current = next;
 
-    if (next === "draw") {
-      wipePreview(map);
-      setManualPts([]);
-      setLngInput(""); setLatInput("");
-      try { draw?.changeMode("draw_polygon"); } catch (_) {}
+    if (next === "manual") {
+      // un tracé commencé mais pas fermé devient la liste de points
+      const sketch = sketchRef.current;
+      if (sketch.length && pts.length < 3) commit(openRing(sketch), { syncDraw: false });
+      sketchRef.current = [];
+      try { draw?.deleteAll(); draw?.changeMode("simple_select"); } catch (_) {}
+      pushPreview(map, ptsRef.current);
     } else {
-      // Pause draw tool while in manual mode
-      try { draw?.changeMode("simple_select"); } catch (_) {}
-      setDrawCoords([]);
-      wipePreview(map);
+      loadIntoDraw(ptsRef.current);
     }
     setMode(next);
   };
@@ -303,117 +432,100 @@ const MapboxExample = ({ ownerId, ownerType, geolocation: geoProp, height } = {}
       return;
     }
 
-    const newPts = [...manualPts, [lng, lat]];
-    setManualPts(newPts);
+    const newPts = [...pts, [lng, lat]];
+    commit(newPts);
     setLngInput(""); setLatInput("");
-
-    // ── Camera ───────────────────────────────────────────────────────────
-    const map = mapRef.current;
-    if (!map) return;
-    if (newPts.length === 1) {
-      map.flyTo({ center: [lng, lat], zoom: 15, duration: 1000, easing: t => t * (2 - t) });
-    } else {
-      const bounds = newPts.reduce(
-        (b, c) => b.extend(c),
-        new mapboxgl.LngLatBounds(newPts[0], newPts[0])
-      );
-      map.fitBounds(bounds, {
-        padding: { top: 100, bottom: 100, left: panelOpen ? 330 : 100, right: 80 },
-        duration: 900, maxZoom: 17,
-      });
-    }
+    fitTo(newPts, 900);
   };
 
   const handleRemovePoint = (idx) => {
-    setManualPts(prev => prev.filter((_, i) => i !== idx));
+    const next = pts.filter((_, i) => i !== idx);
+    commit(next);
+    if (next.length < 3 && mode === "draw") {
+      setNotification({ type: "error", message: "Less than 3 points: add points or draw a new shape." });
+    }
+  };
+
+  const focusPoint = (idx) => {
+    mapRef.current?.easeTo({ center: pts[idx], zoom: Math.max(mapRef.current.getZoom(), 17), duration: 500 });
+  };
+
+  const handleUndo = () => {
+    if (!history.length) return;
+    const prev = history[history.length - 1];
+    setHistory(h => h.slice(0, -1));
+    ptsRef.current = prev;
+    setPts(prev);
+    if (mode === "draw") loadIntoDraw(prev);
+  };
+
+  const handleReset = () => {
+    commit(savedPts);
+    fitTo(savedPts, 600);
   };
 
   const handleClear = () => {
-    if (mode === "manual") {
-      setManualPts([]);
-      wipePreview(mapRef.current);
-    } else {
-      try { drawRef.current?.deleteAll(); } catch (_) {}
-      setDrawCoords([]);
-    }
-    setNotification({ type: "success", message: "Polygon cleared." });
+    commit([]);
+    setNotification({ type: "success", message: "Points cleared — Undo brings them back." });
   };
 
-  // ── Save — THE CRITICAL FIX ────────────────────────────────────────────────
+  // Ctrl+Z = Annuler (sauf pendant la saisie dans un champ)
+  useEffect(() => {
+    const onKey = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !e.target.closest?.("input,textarea")) {
+        e.preventDefault();
+        handleUndo();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  // ── Save : une seule requête qui remplace tout le contour ──────────────────
   const handleValidate = async () => {
     if (!isValid) {
-      setNotification({
-        type: "error",
-        message: mode === "manual"
-          ? "At least 3 points required."
-          : "At least 3 unique points required.",
-      });
+      setNotification({ type: "error", message: "At least 3 points required." });
       return;
     }
-
-    // ─────────────────────────────────────────────────────────────────────
-    // AUTO-CLOSE: ensure ring[first] === ring[last] before saving.
-    //
-    //   Draw mode  : MapboxDraw already closes the ring (first === last),
-    //                so the check is a no-op — nothing extra is saved.
-    //
-    //   Manual mode: user entered N unique points without a closing point,
-    //                so we append a copy of the first point to close the ring.
-    //                Result is identical to what MapboxDraw produces.
-    // ─────────────────────────────────────────────────────────────────────
-    let finalPts = [...activePts];
-    const [fx, fy] = finalPts[0];
-    const [lx, ly] = finalPts[finalPts.length - 1];
-    if (fx !== lx || fy !== ly) {
-      finalPts = [...finalPts, [fx, fy]]; // close the ring
+    if (!owner_type || !owner_id) {
+      setNotification({ type: "error", message: "No farm selected." });
+      return;
     }
-
     setSaving(true);
     try {
-      const { data } = await axiosInstance.get(
-        `/api/points/exists/${owner_type}/${owner_id}`
-      );
-      if (data.exists) {
-        setNotification({ type: "error", message: "A boundary already exists for this entity." });
-        setSaving(false);
-        return;
-      }
-
-      // Save every point — including the closing duplicate, same as draw mode
-      for (const [lng, lat] of finalPts) {
-        await axiosInstance.post("/api/points/create", {
-          longitude: lng,
-          latitude: lat,
-          owner_id,
-          owner_type,
-        });
-      }
-
-      setNotification({ type: "success", message: `${finalPts.length} points saved!` });
+      await axiosInstance.put(`/api/points/polygon/${owner_type}/${owner_id}`, {
+        coordinates: closedRing(pts),
+      });
+      setSavedPts(pts);
+      setNotification({ type: "success", message: `Boundary saved (${pts.length} points).` });
     } catch (err) {
       setNotification({
         type: "error",
-        message: err.response?.data?.message || err.message || "Save failed.",
+        message: err.response?.data?.error || err.response?.data?.message || err.message || "Save failed.",
       });
     } finally {
       setSaving(false);
     }
   };
 
+  const kbd = { background: "rgba(255,255,255,.08)", border: "1px solid rgba(255,255,255,.12)",
+    borderRadius: 3, padding: "1px 4px", fontSize: 10 };
+
   const onKeyDown = (e) => {
     if (e.key === "Enter" && mode === "manual") handleAddCoordinate();
   };
 
+  const canSave = isValid && dirty && !saving && !loading;
   const saveBtn = {
     width: "100%", padding: "11px 0", borderRadius: 9, border: "none",
-    background: isValid
+    background: canSave
       ? "linear-gradient(135deg,#16a34a,#15803d)"
       : "rgba(255,255,255,.06)",
-    color: isValid ? "#fff" : "rgba(255,255,255,.3)",
+    color: canSave ? "#fff" : "rgba(255,255,255,.3)",
     fontFamily: "'DM Sans',sans-serif", fontWeight: 600, fontSize: 13,
-    cursor: isValid ? "pointer" : "not-allowed", transition: "all .2s",
+    cursor: canSave ? "pointer" : "not-allowed", transition: "all .2s",
     display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
-    boxShadow: isValid ? "0 4px 16px rgba(22,163,74,.35)" : "none",
+    boxShadow: canSave ? "0 4px 16px rgba(22,163,74,.35)" : "none",
   };
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -441,6 +553,8 @@ const MapboxExample = ({ ownerId, ownerType, geolocation: geoProp, height } = {}
         <div style={{
           position: "absolute", top: 16, left: 16, zIndex: 20,
           width: panelOpen ? 304 : 48, overflow: "hidden",
+          // jamais plus haut que la carte : le contenu défile, le bouton reste visible
+          maxHeight: "calc(100% - 32px)", display: "flex", flexDirection: "column",
           background: "rgba(8,22,14,.90)", backdropFilter: "blur(20px)",
           borderRadius: 14, border: "1px solid rgba(34,197,94,.18)",
           boxShadow: "0 20px 60px rgba(0,0,0,.5)",
@@ -479,7 +593,8 @@ const MapboxExample = ({ ownerId, ownerType, geolocation: geoProp, height } = {}
 
           {/* Expanded */}
           {panelOpen && (
-            <div style={{ padding: "16px 16px 18px", animation: "fadeIn .2s ease" }}>
+            <div className="sc" style={{ padding: "16px 16px 0", animation: "fadeIn .2s ease",
+              overflowY: "auto", minHeight: 0, flex: 1, display: "flex", flexDirection: "column" }}>
 
               {/* Header */}
               <div style={{ marginBottom: 16, paddingRight: 32 }}>
@@ -493,7 +608,7 @@ const MapboxExample = ({ ownerId, ownerType, geolocation: geoProp, height } = {}
                 </div>
                 <h3 style={{ margin: 0, fontSize: 17, fontWeight: 700,
                   color: "#e2f5e8", lineHeight: 1.25, letterSpacing: "-0.01em" }}>
-                  Define Farm Polygon
+                  {savedPts.length ? "Edit Farm Polygon" : "Define Farm Polygon"}
                 </h3>
               </div>
 
@@ -524,8 +639,20 @@ const MapboxExample = ({ ownerId, ownerType, geolocation: geoProp, height } = {}
                   border: "1px solid rgba(34,197,94,.15)", borderRadius: 8,
                   padding: "9px 12px", marginBottom: 14,
                   fontSize: 12, color: "rgba(163,228,176,.75)", lineHeight: 1.5 }}>
-                  Use the <strong style={{ color: "#4ade80" }}>draw tool</strong> on
-                  the map. Click the first point to close the polygon.
+                  {loading ? "Loading the current boundary…" : pts.length >= 3 ? (
+                    <>
+                      <strong style={{ color: "#4ade80" }}>Drag</strong> a point to move it ·
+                      drag a <strong style={{ color: "#4ade80" }}>middle dot</strong> to add one ·
+                      click a point then <kbd style={kbd}>Del</kbd> or 🗑 to delete it.
+                      Or use × in the list below.
+                    </>
+                  ) : (
+                    <>
+                      Click on the map to place each corner, then click the
+                      <strong style={{ color: "#4ade80" }}> first point</strong> to close the polygon.
+                      {pts.length > 0 && " Your manual points are kept: add more in Enter coords, or draw a new shape."}
+                    </>
+                  )}
                 </div>
               )}
 
@@ -536,22 +663,16 @@ const MapboxExample = ({ ownerId, ownerType, geolocation: geoProp, height } = {}
                     border: "1px solid rgba(59,130,246,.15)", borderRadius: 8,
                     padding: "8px 10px", marginBottom: 10,
                     fontSize: 11.5, color: "rgba(147,197,253,.75)", lineHeight: 1.5 }}>
-                    Enter each corner then click{" "}
-                    <strong style={{ color: "#93c5fd" }}>Add</strong> or press{" "}
-                    <kbd style={{ background: "rgba(255,255,255,.08)",
-                      border: "1px solid rgba(255,255,255,.12)", borderRadius: 3,
-                      padding: "1px 4px", fontSize: 10 }}>Enter</kbd>.
-                    {" "}Polygon updates live.
-                    Closing point <strong style={{ color: "#86efac" }}>auto-added</strong> on save.
+                    Type each corner, then <kbd style={kbd}>Enter</kbd>. The polygon closes itself.
                   </div>
-                  <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
                     <NumInput label="Longitude" value={lngInput} onChange={setLngInput}
-                      placeholder="e.g. 32.5825"/>
+                      placeholder="32.5825"/>
                     <NumInput label="Latitude"  value={latInput} onChange={setLatInput}
-                      placeholder="e.g. 0.3476"/>
+                      placeholder="0.3476"/>
                   </div>
                   <button onClick={handleAddCoordinate} style={{
-                    marginTop: 10, width: "100%", padding: "10px 0", borderRadius: 8,
+                    marginTop: 8, width: "100%", padding: "8px 0", borderRadius: 8,
                     border: "1px solid rgba(34,197,94,.3)", background: "rgba(34,197,94,.1)",
                     color: "#4ade80", fontFamily: "'DM Sans',sans-serif",
                     fontWeight: 600, fontSize: 12.5, cursor: "pointer",
@@ -582,24 +703,31 @@ const MapboxExample = ({ ownerId, ownerType, geolocation: geoProp, height } = {}
                     border: `1px solid ${isValid ? "rgba(34,197,94,.35)" : "rgba(255,255,255,.08)"}`,
                     color: isValid ? "#4ade80" : "rgba(255,255,255,.3)",
                   }}>
-                    {activePts.length} / {mode === "manual" ? "3+" : "4+"}
+                    {activePts.length} / 3+
                   </span>
-                  {activePts.length > 0 && (
-                    <button onClick={handleClear} style={{
-                      padding: "2px 8px", borderRadius: 6,
-                      border: "1px solid rgba(239,68,68,.2)", background: "transparent",
-                      color: "rgba(239,68,68,.6)", fontFamily: "'DM Sans',sans-serif",
-                      fontSize: 11, cursor: "pointer", fontWeight: 500,
-                    }}
-                      onMouseEnter={e => e.currentTarget.style.background = "rgba(239,68,68,.12)"}
-                      onMouseLeave={e => e.currentTarget.style.background = "transparent"}
-                    >Clear</button>
-                  )}
+
                 </div>
               </div>
 
+              {/* Undo / reset / clear */}
+              <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
+                {[
+                  { label: "↶ Undo", title: "Undo last change (Ctrl+Z)", onClick: handleUndo, enabled: history.length > 0 },
+                  { label: "⟲ Saved", title: "Go back to the saved boundary", onClick: handleReset, enabled: dirty && savedPts.length > 0 },
+                  { label: "Clear", title: "Remove all points (Undo brings them back)", onClick: handleClear, enabled: pts.length > 0, danger: true },
+                ].map(b => (
+                  <button key={b.label} onClick={b.onClick} disabled={!b.enabled} title={b.title} style={{
+                    flex: 1, minHeight: 30, borderRadius: 7, fontFamily: "'DM Sans',sans-serif",
+                    fontSize: 11.5, fontWeight: 600, cursor: b.enabled ? "pointer" : "not-allowed",
+                    background: "transparent", opacity: b.enabled ? 1 : .35,
+                    border: `1px solid ${b.danger ? "rgba(239,68,68,.3)" : "rgba(34,197,94,.25)"}`,
+                    color: b.danger ? "#f87171" : "#86efac",
+                  }}>{b.label}</button>
+                ))}
+              </div>
+
               {/* Points list */}
-              <div className="sc" style={{ maxHeight: 160, overflowY: "auto", marginBottom: 12 }}>
+              <div className="sc" style={{ flex: "1 1 auto", minHeight: 76, maxHeight: 260, overflowY: "auto", marginBottom: 12 }}>
                 {activePts.length === 0 ? (
                   <div style={{ textAlign: "center", padding: "20px 0",
                     color: "rgba(255,255,255,.2)", fontSize: 12, fontStyle: "italic" }}>
@@ -609,14 +737,9 @@ const MapboxExample = ({ ownerId, ownerType, geolocation: geoProp, height } = {}
                   <>
                     {activePts.map((coord, i) => (
                       <CoordRow key={i} index={i} coord={coord}
-                        onRemove={mode === "manual" ? handleRemovePoint : () => {}}
+                        onRemove={handleRemovePoint} onFocus={() => focusPoint(i)}
                         isAutoClose={false}/>
                     ))}
-                    {/* Preview of the closing point that will be added on save */}
-                    {needsAutoClose && (
-                      <CoordRow index={activePts.length} coord={manualPts[0]}
-                        onRemove={() => {}} isAutoClose/>
-                    )}
                   </>
                 )}
               </div>
@@ -628,50 +751,43 @@ const MapboxExample = ({ ownerId, ownerType, geolocation: geoProp, height } = {}
                   alignItems: "center", gap: 5 }}>
                   <span>⚠</span>
                   <span>
-                    {(mode === "manual" ? 3 : 4) - activePts.length} more point
-                    {(mode === "manual" ? 3 : 4) - activePts.length !== 1 ? "s" : ""} needed
+                    {3 - activePts.length} more point{3 - activePts.length !== 1 ? "s" : ""} needed
                   </span>
                 </div>
               )}
 
-              {/* Live area */}
+              <div style={{ position: "sticky", bottom: 0, margin: "0 -16px", padding: "10px 16px 14px",
+                background: "rgba(8,22,14,.97)", borderTop: "1px solid rgba(34,197,94,.12)" }}>
               {displayArea != null && (
-                <div style={{ marginBottom: 12, padding: "9px 12px", borderRadius: 8,
-                  background: "rgba(34,197,94,.07)", border: "1px solid rgba(34,197,94,.18)" }}>
-                  <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: "0.1em",
-                    textTransform: "uppercase", color: "rgba(74,222,128,.6)", marginBottom: 4 }}>
-                    {mode === "manual" ? "Live Area" : "Drawn Area"}
-                  </div>
-                  <div style={{ display: "flex", alignItems: "baseline", gap: 6 }}>
-                    <span style={{ fontSize: 20, fontWeight: 700, color: "#4ade80",
-                      fontFamily: "'DM Mono',monospace" }}>
-                      {(displayArea / 10000).toFixed(2)}
-                    </span>
-                    <span style={{ fontSize: 11, color: "rgba(255,255,255,.35)" }}>
-                      ha · {displayArea.toLocaleString()} m²
-                    </span>
-                  </div>
-                  {needsAutoClose && (
-                    <div style={{ marginTop: 4, fontSize: 10.5,
-                      color: "rgba(251,191,36,.6)", display: "flex",
-                      alignItems: "center", gap: 4 }}>
-                      <span>↩</span> Closing point will be added on save
-                    </div>
-                  )}
+                <div style={{ display: "flex", alignItems: "baseline", gap: 6, marginBottom: 8 }}>
+                  <span style={{ fontSize: 10, fontWeight: 600, letterSpacing: "0.1em",
+                    textTransform: "uppercase", color: "rgba(74,222,128,.6)" }}>Area</span>
+                  <span style={{ fontSize: 18, fontWeight: 700, color: "#4ade80",
+                    fontFamily: "'DM Mono',monospace" }}>{(displayArea / 10000).toFixed(2)}</span>
+                  <span style={{ fontSize: 11, color: "rgba(255,255,255,.45)" }}>
+                    ha{savedArea != null && dirty ? ` · was ${(savedArea / 10000).toFixed(2)}` : ` · ${displayArea.toLocaleString()} m²`}
+                  </span>
+                </div>
+              )}
+              {dirty && !loading && (
+                <div role="status" style={{ marginBottom: 8, fontSize: 11.5, color: "#fbbf24",
+                  display: "flex", alignItems: "center", gap: 6 }}>
+                  <span style={{ width: 7, height: 7, borderRadius: "50%", background: "#fbbf24" }}/>
+                  Unsaved changes
                 </div>
               )}
 
               {/* Save */}
               <button style={saveBtn} onClick={handleValidate}
-                disabled={!isValid || saving}
+                disabled={!canSave}
                 onMouseEnter={e => {
-                  if (isValid) {
+                  if (canSave) {
                     e.currentTarget.style.background = "linear-gradient(135deg,#15803d,#166534)";
                     e.currentTarget.style.boxShadow = "0 6px 24px rgba(22,163,74,.5)";
                   }
                 }}
                 onMouseLeave={e => {
-                  if (isValid) {
+                  if (canSave) {
                     e.currentTarget.style.background = "linear-gradient(135deg,#16a34a,#15803d)";
                     e.currentTarget.style.boxShadow = "0 4px 16px rgba(22,163,74,.35)";
                   }
@@ -685,16 +801,17 @@ const MapboxExample = ({ ownerId, ownerType, geolocation: geoProp, height } = {}
                     Saving…
                   </>
                 ) : (
-                  <><span>✓</span> Save Boundary</>
+                  <><span>✓</span> {!dirty && savedPts.length ? "Saved" : savedPts.length ? "Update Boundary" : "Save Boundary"}</>
                 )}
               </button>
 
-              <p style={{ marginTop: 12, marginBottom: 0, fontSize: 10.5,
+              <p style={{ marginTop: 8, marginBottom: 0, fontSize: 10.5,
                 color: "rgba(255,255,255,.2)", textAlign: "center", lineHeight: 1.4 }}>
                 {owner_type && owner_id
                   ? `Attaching to ${owner_type} #${owner_id}`
                   : "No entity — navigate from Farm Manager"}
               </p>
+              </div>
             </div>
           )}
         </div>
