@@ -202,6 +202,8 @@ const ShopFooter = () => (
         <div style={{ display: 'flex', gap: 64, flexWrap: 'wrap' }}>
           <FooterColumn title="Buy" links={STORE_NAV.map(n => [n.label, n.to])} />
           <FooterColumn title="Company" links={[['Home', HOME],
+            // Nkusu: the shop lives under the platform; one link back to nkusu.com.
+            ...(BRAND.landingIsShop ? [] : [['Nkusu platform', '/']]),
             ...(STORE_NAV.some(n => n.to === '/shop/ourstory') ? [] : [['Our story', '/shop/ourstory']]),
             ['Contact', '/contactus'], ['Sign in', '/login']]} />
           <FooterColumn title="Legal" links={[['Privacy Policy', '/privacy'], ['Terms and Conditions', '/terms']]} />

@@ -638,7 +638,7 @@ const NAV_ITEMS = [
   { label: "Features", to: "features", scroll: true },
   { label: "About", href: "/sectionfutur" },
   { label: "Climate Tools", popup: true },
-  { label: "Nkusu Commerce", href: "/shop" },
+  { label: "Nkusu Commerce", href: "/welcome" },   // the shop's own home, then /shop
   { label: "Blog", href: "/blogpublic" },
   { label: "Contact", to: "contact", scroll: true },
 ];
