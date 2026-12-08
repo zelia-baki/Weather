@@ -59,11 +59,11 @@ export default function SoilCarbonPanel({
   const ocs = ocsKgM2 == null ? null : Math.round(ocsKgM2 * 100) / 10;
 
   return (
-    <div className="bg-slate-900 rounded-2xl border border-slate-800 overflow-hidden">
-      <div className="px-6 py-5 border-b border-slate-800 flex items-center justify-between flex-wrap gap-3">
+    <div className="bg-white border border-slate-200 overflow-hidden">
+      <div className="px-6 py-5 border-b border-slate-200 flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h3 className="font-bold text-white text-base flex items-center gap-2">
-            <Layers size={16} className="text-amber-500" />
+          <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
+            <Layers size={16} className="text-amber-600" />
             Soil Organic Carbon (SoilGrids ISRIC)
           </h3>
           <p className="text-xs text-slate-500 mt-1">
@@ -71,8 +71,8 @@ export default function SoilCarbonPanel({
           </p>
         </div>
         <button onClick={() => { fetchSoc(); fetchSocSeq(); }} disabled={loading || socSeqLoading}
-          className="flex items-center gap-1.5 border border-slate-700 text-slate-400 hover:text-white
-                     text-sm px-3 py-1.5 rounded-lg transition-colors disabled:opacity-50">
+          className="flex items-center gap-1.5 border border-slate-200 text-slate-600 hover:text-slate-900
+                     text-sm px-3 py-1.5  transition-colors disabled:opacity-50">
           {(loading || socSeqLoading) ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />}
         </button>
       </div>
@@ -80,49 +80,49 @@ export default function SoilCarbonPanel({
       <div className="p-6 space-y-6">
         <div>
           {loading && <p className="text-slate-500 text-sm">Loading…</p>}
-          {error && <p className="text-orange-400 text-sm">{error}</p>}
+          {error && <p className="text-orange-700 text-sm">{error}</p>}
           {soc && !error && (
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-              <div className="rounded-xl border border-slate-800 bg-slate-950 p-4 text-center">
+              <div className="border border-slate-200 bg-slate-50 p-4 text-center">
                 <p className="text-xs text-slate-500 uppercase">Stock (0-30cm)</p>
-                <p className="text-2xl font-black text-amber-500">{ocs ?? "—"}</p>
-                <p className="text-xs text-slate-600">t C/ha</p>
+                <p className="text-2xl font-black text-amber-600">{ocs ?? "—"}</p>
+                <p className="text-xs text-slate-500">t C/ha</p>
               </div>
               {["0-5cm", "5-15cm", "15-30cm"].map(d => (
-                <div key={d} className="rounded-xl border border-slate-800 bg-slate-950 p-4 text-center">
+                <div key={d} className="border border-slate-200 bg-slate-50 p-4 text-center">
                   <p className="text-xs text-slate-500 uppercase">{d}</p>
-                  <p className="text-xl font-bold text-slate-300">{soc[`soc_${d}`] ?? "—"}</p>
-                  <p className="text-xs text-slate-600">g/kg</p>
+                  <p className="text-xl font-bold text-slate-700">{soc[`soc_${d}`] ?? "—"}</p>
+                  <p className="text-xs text-slate-500">g/kg</p>
                 </div>
               ))}
             </div>
           )}
         </div>
 
-        <div className="pt-5 border-t border-slate-800">
-          <h4 className="text-sm font-bold text-white mb-1">
+        <div className="pt-5 border-t border-slate-200">
+          <h4 className="text-sm font-bold text-slate-900 mb-1">
             Sequestration Potential (FAO GSOCseq — SSM3)
           </h4>
           <p className="text-xs text-slate-500 mb-3">
             Zonal average over the whole farm polygon (not just the centroid) · Sustainable Soil Management scenario, 0-30cm.
           </p>
           {socSeqLoading && <p className="text-slate-500 text-sm">Loading…</p>}
-          {socSeqError && <p className="text-orange-400 text-sm">{socSeqError}</p>}
+          {socSeqError && <p className="text-orange-700 text-sm">{socSeqError}</p>}
           {socSeq && !socSeqError && (
             <div className="grid grid-cols-2 gap-4">
-              <div className="rounded-xl border border-slate-800 bg-slate-950 p-4 text-center">
+              <div className="border border-slate-200 bg-slate-50 p-4 text-center">
                 <p className="text-xs text-slate-500 uppercase">Final SOC stock</p>
-                <p className="text-2xl font-black text-emerald-500">
+                <p className="text-2xl font-black text-emerald-700">
                   {socSeq.final_soc_stock_t_ha ?? "—"}
                 </p>
-                <p className="text-xs text-slate-600">t C/ha (SSM3 projection)</p>
+                <p className="text-xs text-slate-500">t C/ha (SSM3 projection)</p>
               </div>
-              <div className="rounded-xl border border-slate-800 bg-slate-950 p-4 text-center">
+              <div className="border border-slate-200 bg-slate-50 p-4 text-center">
                 <p className="text-xs text-slate-500 uppercase">Sequestration rate</p>
-                <p className="text-2xl font-black text-emerald-500">
+                <p className="text-2xl font-black text-emerald-700">
                   {socSeq.relative_sequestration_rate_pct ?? "—"}
                 </p>
-                <p className="text-xs text-slate-600">% relative increase</p>
+                <p className="text-xs text-slate-500">% relative increase</p>
               </div>
             </div>
           )}

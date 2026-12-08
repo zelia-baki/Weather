@@ -16,16 +16,17 @@ const card = 'rounded-2xl border border-slate-200 bg-white p-5 shadow-sm';
  * Bloc du panneau de droite qui se déroule / s'enroule sur son titre (état mémorisé par bloc,
  * comme les sections du panneau gauche). actions : boutons à côté du titre (restent visibles).
  */
-export const CollapsibleCard = ({ id, title, icon: Icon, badge, actions, tone = 'white', defaultOpen = true, children }) => {
+// flat : coins carrés (page satellite)
+export const CollapsibleCard = ({ id, title, icon: Icon, badge, actions, tone = 'white', defaultOpen = true, flat = false, children }) => {
   const key = `nk_dds_card_${id}`;
   const [open, setOpen] = useState(() => { const v = localStorage.getItem(key); return v == null ? defaultOpen : v === '1'; });
   useEffect(() => { localStorage.setItem(key, open ? '1' : '0'); }, [key, open]);
   const sky = tone === 'sky';
   return (
-    <section className={`rounded-2xl border shadow-sm ${sky ? 'border-sky-200 bg-sky-50/60' : 'border-slate-200 bg-white'}`}>
+    <section className={`${flat ? '' : 'rounded-2xl '}border shadow-sm ${sky ? 'border-sky-200 bg-sky-50/60' : 'border-slate-200 bg-white'}`}>
       <div className="flex items-center gap-1 pr-2">
         <button type="button" aria-expanded={open} aria-controls={`${key}-body`} onClick={() => setOpen((o) => !o)}
-          className={`flex min-h-[44px] flex-1 items-center gap-2 rounded-2xl px-4 text-left text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${sky ? 'text-sky-950' : 'text-slate-900'}`}>
+          className={`flex min-h-[44px] flex-1 items-center gap-2 ${flat ? '' : 'rounded-2xl '}px-4 text-left text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${sky ? 'text-sky-950' : 'text-slate-900'}`}>
           {Icon && <Icon aria-hidden="true" size={15} className={sky ? '' : 'text-emerald-700'} />}
           <span className="flex-1">{title}</span>
           {badge}

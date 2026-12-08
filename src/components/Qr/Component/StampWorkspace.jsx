@@ -72,7 +72,7 @@ const StampWorkspace = ({
     : (side === 'rail' ? 'lg:grid-cols-[220px_minmax(0,1fr)_60px] xl:grid-cols-[250px_minmax(0,1fr)_60px]' : 'lg:grid-cols-[220px_minmax(0,1fr)_380px] xl:grid-cols-[250px_minmax(0,1fr)_460px]');
 
   return (
-    <div className="light-panel lg:flex lg:h-[calc(100vh-7rem)] lg:flex-col">
+    <div className="light-panel lg:flex lg:h-[calc(100vh-6.25rem)] lg:flex-col">
       <PageHeader icon={HeaderIcon} eyebrow={eyebrow} title={title}
         subtitle={subtitle || (hasSteps ? `Step ${currentStep + 1} of ${stepNames.length} · ${stepNames[currentStep] || ''}` : undefined)} />
 

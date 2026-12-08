@@ -45,10 +45,10 @@ export default function MiniYearMap({ year, color, polygon, center, bounds, labe
   }, [color, year]);
 
   return (
-    <div className="rounded-xl border border-slate-800 overflow-hidden bg-slate-900">
+    <div className="border border-slate-200 overflow-hidden bg-white">
       <div ref={containerRef} className="w-full h-32" />
-      <div className="px-3 py-2 flex items-center justify-between bg-slate-900/90">
-        <span className="text-xs font-bold text-slate-300">{year}</span>
+      <div className="px-3 py-2 flex items-center justify-between bg-white/90">
+        <span className="text-xs font-bold text-slate-700">{year}</span>
         <span className="text-xs font-mono font-semibold" style={{ color }}>{label}</span>
       </div>
     </div>

@@ -32,7 +32,7 @@ export function buildChartData(idx, history, forecast) {
         borderColor: meta.color, borderDash: [6, 3],
         backgroundColor: 'transparent', tension: 0.4,
         borderWidth: 2, pointRadius: 5,
-        pointBackgroundColor: '#0f172a',
+        pointBackgroundColor: '#ffffff',
         pointBorderColor: meta.color, pointBorderWidth: 2,
       },
     ],
@@ -112,11 +112,11 @@ export const REGRESSION_CHART_OPTIONS = {
   plugins: {
     legend: {
       display: true, position: 'top',
-      labels: { color: '#94a3b8', font: { size: 11 }, boxWidth: 16, padding: 12 },
+      labels: { color: '#475569', font: { size: 11 }, boxWidth: 16, padding: 12 },
     },
     tooltip: {
-      backgroundColor: '#0f172a', borderColor: '#334155', borderWidth: 1,
-      titleColor: '#94a3b8', bodyColor: '#e2e8f0',
+      backgroundColor: '#ffffff', borderColor: '#e2e8f0', borderWidth: 1,
+      titleColor: '#475569', bodyColor: '#e2e8f0',
       callbacks: {
         label: ctx => ` ${ctx.dataset.label}: (NDVI ${ctx.parsed.x?.toFixed(4)}, Yield ${ctx.parsed.y?.toFixed(3)} t/ha)`,
       },
@@ -126,12 +126,12 @@ export const REGRESSION_CHART_OPTIONS = {
     x: {
       type: 'linear',
       ticks: { color: '#64748b', font: { size: 10 } },
-      grid: { color: '#1e293b' },
+      grid: { color: '#e2e8f0' },
       title: { display: true, text: 'NDVI', color: '#64748b', font: { size: 12 } },
     },
     y: {
       ticks: { color: '#64748b', font: { size: 10 } },
-      grid: { color: '#1e293b' },
+      grid: { color: '#e2e8f0' },
       title: { display: true, text: 'Yield (t/ha)', color: '#eab308', font: { size: 12 } },
     },
   },
@@ -143,8 +143,8 @@ export const CHART_OPTIONS = {
   plugins: {
     legend: { display: false },
     tooltip: {
-      backgroundColor: '#0f172a', borderColor: '#334155', borderWidth: 1,
-      titleColor: '#94a3b8', bodyColor: '#e2e8f0',
+      backgroundColor: '#ffffff', borderColor: '#e2e8f0', borderWidth: 1,
+      titleColor: '#475569', bodyColor: '#e2e8f0',
       callbacks: {
         label: ctx => {
           if (ctx.dataset.label?.includes('High') || ctx.dataset.label?.includes('Low')) return null;
@@ -154,7 +154,7 @@ export const CHART_OPTIONS = {
     },
   },
   scales: {
-    x: { ticks: { color: '#64748b', font: { size: 10 }, maxRotation: 45 }, grid: { color: '#1e293b' } },
-    y: { ticks: { color: '#64748b', font: { size: 10 } }, grid: { color: '#1e293b' } },
+    x: { ticks: { color: '#64748b', font: { size: 10 }, maxRotation: 45 }, grid: { color: '#e2e8f0' } },
+    y: { ticks: { color: '#64748b', font: { size: 10 } }, grid: { color: '#e2e8f0' } },
   },
 };

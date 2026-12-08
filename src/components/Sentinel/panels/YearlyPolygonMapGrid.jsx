@@ -75,16 +75,16 @@ export default function YearlyPolygonMapGrid({ entityId, entityType = "farm", hi
 
   if (pointsLoading) {
     return (
-      <div className="bg-slate-900 rounded-2xl border border-slate-800 p-6 flex items-center gap-3">
-        <Loader2 size={18} className="animate-spin text-emerald-400" />
-        <p className="text-sm text-slate-400">Loading {boundaryLabel} boundary…</p>
+      <div className="bg-white border border-slate-200 p-6 flex items-center gap-3">
+        <Loader2 size={18} className="animate-spin text-emerald-600" />
+        <p className="text-sm text-slate-600">Loading {boundaryLabel} boundary…</p>
       </div>
     );
   }
 
   if (pointsError) {
     return (
-      <div className="bg-slate-900 rounded-2xl border border-slate-800 p-6">
+      <div className="bg-white border border-slate-200 p-6">
         <p className="text-sm text-slate-500">{pointsError}</p>
       </div>
     );
@@ -93,10 +93,10 @@ export default function YearlyPolygonMapGrid({ entityId, entityType = "farm", hi
   if (!yearlyValues.length) return null;
 
   return (
-    <div className="bg-slate-900 rounded-2xl border border-slate-800 overflow-hidden">
-      <div className="px-6 py-5 border-b border-slate-800 flex items-center justify-between flex-wrap gap-3">
+    <div className="bg-white border border-slate-200 overflow-hidden">
+      <div className="px-6 py-5 border-b border-slate-200 flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h3 className="font-bold text-white text-base flex items-center gap-2">
+          <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
             <Satellite size={16} style={{ color: meta?.color }} />
             {boundaryLabel === "forest" ? "Forest" : "Farm"} Boundary — {meta?.label} by Year
           </h3>
@@ -105,9 +105,9 @@ export default function YearlyPolygonMapGrid({ entityId, entityType = "farm", hi
           </p>
         </div>
         <div className="flex items-center gap-2 text-xs text-slate-500">
-          <span className="w-3 h-3 rounded-full" style={{ background: '#dc2626' }} /> low
-          <span className="w-3 h-3 rounded-full" style={{ background: '#eab308' }} /> mid
-          <span className="w-3 h-3 rounded-full" style={{ background: '#16a34a' }} /> high
+          <span className="w-3 h-3" style={{ background: '#dc2626' }} /> low
+          <span className="w-3 h-3" style={{ background: '#eab308' }} /> mid
+          <span className="w-3 h-3" style={{ background: '#16a34a' }} /> high
         </div>
       </div>
       <div className="p-6 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">

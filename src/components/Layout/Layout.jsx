@@ -461,7 +461,7 @@ const Layout = ({ children }) => {
 
       {/* ══ PAGE CONTENT ═════════════════════════════════════════ */}
       <main className={usesNkUi(location.pathname)
-        ? 'nk-ui w-full px-4 sm:px-6 lg:px-8 py-6'           // pleine largeur
+        ? 'nk-ui w-full px-4 sm:px-6 lg:px-8 pt-3 pb-6'      // pleine largeur, peu de marge en haut
         : 'max-w-screen-2xl mx-auto px-4 sm:px-6 py-6'}>
         {children}
       </main>

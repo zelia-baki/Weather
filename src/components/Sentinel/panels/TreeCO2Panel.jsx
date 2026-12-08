@@ -57,11 +57,11 @@ export default function TreeCO2Panel({ entityId, entityType = "forest" }) {
   const trees = report?.trees || [];
 
   return (
-    <div className="bg-slate-900 rounded-2xl border border-slate-800 overflow-hidden">
-      <div className="px-6 py-5 border-b border-slate-800 flex items-center justify-between flex-wrap gap-3">
+    <div className="bg-white border border-slate-200 overflow-hidden">
+      <div className="px-6 py-5 border-b border-slate-200 flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h3 className="font-bold text-white text-base flex items-center gap-2">
-            <TreePine size={16} className="text-emerald-500" />
+          <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
+            <TreePine size={16} className="text-emerald-700" />
             Tree CO2 Sequestration
           </h3>
           <p className="text-xs text-slate-500 mt-1">
@@ -70,15 +70,15 @@ export default function TreeCO2Panel({ entityId, entityType = "forest" }) {
         </div>
         <div className="flex gap-2">
           <button onClick={fetchReport} disabled={loading}
-            className="flex items-center gap-1.5 border border-slate-700 text-slate-400 hover:text-white
-                       text-sm px-3 py-1.5 rounded-lg transition-colors disabled:opacity-50">
+            className="flex items-center gap-1.5 border border-slate-200 text-slate-600 hover:text-slate-900
+                       text-sm px-3 py-1.5  transition-colors disabled:opacity-50">
             {loading ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />}
           </button>
           <button
             onClick={handleExportPdf}
             disabled={exporting || !report}
             className="flex items-center gap-1.5 bg-emerald-700 hover:bg-emerald-600 disabled:opacity-50
-                       text-white text-sm px-4 py-1.5 rounded-lg transition-colors font-medium">
+                       text-white text-sm px-4 py-1.5  transition-colors font-medium">
             <Download size={13} />
             {exporting ? "Generating…" : "PDF"}
           </button>
@@ -87,45 +87,45 @@ export default function TreeCO2Panel({ entityId, entityType = "forest" }) {
 
       <div className="p-6">
         {loading && <p className="text-slate-500 text-sm">Chargement…</p>}
-        {error && <p className="text-orange-400 text-sm">{error}</p>}
+        {error && <p className="text-orange-700 text-sm">{error}</p>}
 
         {report && !error && (
           <>
             {/* ── Totaux ─────────────────────────────────────────────── */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
-              <div className="rounded-xl border border-slate-800 bg-slate-950 p-4 text-center">
+              <div className="border border-slate-200 bg-slate-50 p-4 text-center">
                 <p className="text-xs text-slate-500 uppercase">Trees</p>
-                <p className="text-2xl font-black text-emerald-500">{totals.tree_count ?? "—"}</p>
+                <p className="text-2xl font-black text-emerald-700">{totals.tree_count ?? "—"}</p>
               </div>
-              <div className="rounded-xl border border-slate-800 bg-slate-950 p-4 text-center">
+              <div className="border border-slate-200 bg-slate-50 p-4 text-center">
                 <p className="text-xs text-slate-500 uppercase">CO2 Total (lifetime)</p>
-                <p className="text-xl font-bold text-slate-200">
+                <p className="text-xl font-bold text-slate-800">
                   {totals.total_co2_sequestered_kg?.toFixed(1) ?? "—"}
                 </p>
-                <p className="text-xs text-slate-600">kg</p>
+                <p className="text-xs text-slate-500">kg</p>
               </div>
-              <div className="rounded-xl border border-slate-800 bg-slate-950 p-4 text-center">
+              <div className="border border-slate-200 bg-slate-50 p-4 text-center">
                 <p className="text-xs text-slate-500 uppercase">CO2 / yr (avg)</p>
-                <p className="text-xl font-bold text-slate-200">
+                <p className="text-xl font-bold text-slate-800">
                   {totals.total_co2_annual_avg_kg?.toFixed(1) ?? "—"}
                 </p>
-                <p className="text-xs text-slate-600">kg/yr</p>
+                <p className="text-xs text-slate-500">kg/yr</p>
               </div>
-              <div className="rounded-xl border border-slate-800 bg-slate-950 p-4 text-center">
+              <div className="border border-slate-200 bg-slate-50 p-4 text-center">
                 <p className="text-xs text-slate-500 uppercase">CO2 / yr (sigmoid)</p>
-                <p className="text-xl font-bold text-slate-200">
+                <p className="text-xl font-bold text-slate-800">
                   {totals.total_co2_annual_sigmoid_kg?.toFixed(1) ?? "—"}
                 </p>
-                <p className="text-xs text-slate-600">kg/yr</p>
+                <p className="text-xs text-slate-500">kg/yr</p>
               </div>
             </div>
 
             {/* ── Détail par arbre ───────────────────────────────────── */}
             {trees.length > 0 ? (
-              <div className="overflow-x-auto max-h-72 overflow-y-auto rounded-xl border border-slate-800">
+              <div className="overflow-x-auto max-h-72 overflow-y-auto border border-slate-200">
                 <table className="w-full text-xs">
-                  <thead className="sticky top-0 bg-slate-900">
-                    <tr className="text-left uppercase tracking-wide text-slate-500 border-b border-slate-800">
+                  <thead className="sticky top-0 bg-white">
+                    <tr className="text-left uppercase tracking-wide text-slate-500 border-b border-slate-200">
                       <th className="px-4 py-2">Tree</th>
                       <th className="px-4 py-2">Species</th>
                       <th className="px-4 py-2 text-center">Age (yr)</th>
@@ -136,17 +136,17 @@ export default function TreeCO2Panel({ entityId, entityType = "forest" }) {
                   </thead>
                   <tbody>
                     {trees.map((t) => (
-                      <tr key={t.tree_id} className="border-t border-slate-800 hover:bg-slate-800/30">
-                        <td className="px-4 py-2 text-slate-300">{t.name || `#${t.tree_id}`}</td>
-                        <td className="px-4 py-2 text-slate-400">{t.species || "—"}</td>
-                        <td className="px-4 py-2 text-center text-slate-400">{t.age_years?.toFixed(1)}</td>
-                        <td className="px-4 py-2 text-center font-semibold text-emerald-400">
+                      <tr key={t.tree_id} className="border-t border-slate-200 hover:bg-slate-50">
+                        <td className="px-4 py-2 text-slate-700">{t.name || `#${t.tree_id}`}</td>
+                        <td className="px-4 py-2 text-slate-600">{t.species || "—"}</td>
+                        <td className="px-4 py-2 text-center text-slate-600">{t.age_years?.toFixed(1)}</td>
+                        <td className="px-4 py-2 text-center font-semibold text-emerald-600">
                           {t.co2_sequestered_kg?.toFixed(2)}
                         </td>
-                        <td className="px-4 py-2 text-center text-slate-300">
+                        <td className="px-4 py-2 text-center text-slate-700">
                           {t.co2_annual_avg_kg?.toFixed(2)}
                         </td>
-                        <td className="px-4 py-2 text-center text-slate-300">
+                        <td className="px-4 py-2 text-center text-slate-700">
                           {t.co2_annual_rate_sigmoid_kg?.toFixed(2)}
                         </td>
                       </tr>
@@ -155,7 +155,7 @@ export default function TreeCO2Panel({ entityId, entityType = "forest" }) {
                 </table>
               </div>
             ) : (
-              <p className="text-slate-600 text-sm text-center py-4">No trees found for this forest.</p>
+              <p className="text-slate-500 text-sm text-center py-4">No trees found for this forest.</p>
             )}
           </>
         )}

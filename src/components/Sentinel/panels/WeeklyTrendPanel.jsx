@@ -52,11 +52,12 @@ const noDataBandsPlugin = {
   },
 };
 
-export default function WeeklyTrendPanel({ entityId, entityType = "farm" }) {
+export default function WeeklyTrendPanel({ entityId, entityType = "farm", activeIndex = "ndvi" }) {
   const [weeks, setWeeks] = useState(13);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [showAll, setShowAll] = useState(false);
 
   const fetchData = useCallback(async (w) => {
     if (!entityId) return;
@@ -77,21 +78,38 @@ export default function WeeklyTrendPanel({ entityId, entityType = "farm" }) {
 
   useEffect(() => { fetchData(weeks); }, [fetchData, weeks]);
 
-  const hasData = data?.history.map(h => h.ndvi?.value != null) || [];
+  const meta = META[activeIndex] || META.ndvi;
+  const history = data?.history || [];
+  const hasData = history.map(h => h[activeIndex]?.value != null);
+
+  // Dernière semaine avec image exploitable et variation par rapport à la précédente
+  const withValue = history.filter(h => h[activeIndex]?.value != null);
+  const latest = withValue[withValue.length - 1];
+  const previous = withValue[withValue.length - 2];
+  const delta = latest && previous ? latest[activeIndex].value - previous[activeIndex].value : null;
+
+  const shownIndices = showAll
+    ? [...Object.keys(META).filter(k => k !== activeIndex), activeIndex] // l'actif dessiné au-dessus
+    : [activeIndex];
 
   const chartData = data && {
-    labels: data.history.map(h => h.date),
-    datasets: Object.keys(META).map(idx => ({
-      label: META[idx].label,
-      data: data.history.map(h => h[idx]?.value ?? null),
-      borderColor: META[idx].color,
-      backgroundColor: "transparent",
-      borderWidth: 2,
-      tension: 0.35,
-      pointRadius: 3,
-      pointBackgroundColor: META[idx].color,
-      spanGaps: true,
-    })),
+    labels: history.map(h => h.date),
+    datasets: shownIndices.map(idx => {
+      const on = idx === activeIndex;
+      return {
+        label: META[idx].label,
+        data: history.map(h => h[idx]?.value ?? null),
+        borderColor: on ? META[idx].color : META[idx].color + "66",
+        backgroundColor: on ? META[idx].fill : "transparent",
+        fill: on,
+        borderWidth: on ? 3 : 1.25,
+        tension: 0.35,
+        pointRadius: on ? 4 : 0,
+        pointHoverRadius: on ? 6 : 3,
+        pointBackgroundColor: META[idx].color,
+        spanGaps: true,
+      };
+    }),
   };
 
   const chartOptions = {
@@ -100,100 +118,142 @@ export default function WeeklyTrendPanel({ entityId, entityType = "farm" }) {
     interaction: { mode: "index", intersect: false },
     plugins: {
       legend: {
-        display: true, position: "top",
-        labels: { color: "#94a3b8", font: { size: 10 }, boxWidth: 12, padding: 10, usePointStyle: true },
+        display: showAll, position: "top",
+        labels: { color: "#475569", font: { size: 10 }, boxWidth: 12, padding: 10, usePointStyle: true },
       },
       tooltip: {
-        backgroundColor: "#0f172a", borderColor: "#334155", borderWidth: 1,
-        titleColor: "#94a3b8", bodyColor: "#e2e8f0",
+        backgroundColor: "#ffffff", borderColor: "#e2e8f0", borderWidth: 1,
+        titleColor: "#475569", bodyColor: "#e2e8f0",
         callbacks: {
           label: ctx => {
-            const has = hasData[ctx.dataIndex];
-            if (!has) return null; // avoid showing "null" in the tooltip
-            return ` ${ctx.dataset.label}: ${ctx.parsed.y?.toFixed(4) ?? "N/A"}`;
+            if (ctx.parsed.y == null) return null; // avoid showing "null" in the tooltip
+            return ` ${ctx.dataset.label}: ${ctx.parsed.y.toFixed(4)}`;
           },
         },
       },
       noDataBands: { hasData },
     },
     scales: {
-      x: { ticks: { color: "#64748b", font: { size: 9 }, maxRotation: 45 }, grid: { color: "#1e293b" } },
-      y: { ticks: { color: "#64748b", font: { size: 10 } }, grid: { color: "#1e293b" } },
+      x: { ticks: { color: "#64748b", font: { size: 9 }, maxRotation: 45 }, grid: { color: "#e2e8f0" } },
+      y: {
+        ticks: { color: "#64748b", font: { size: 10 } }, grid: { color: "#e2e8f0" },
+        title: { display: true, text: meta.label, color: meta.color, font: { size: 11, weight: "600" } },
+      },
     },
   };
 
   const missingCount = hasData.filter(h => !h).length;
 
   return (
-    <div className="bg-slate-900 rounded-2xl border border-slate-800 overflow-hidden">
-      <div className="px-6 py-5 border-b border-slate-800 flex items-center justify-between flex-wrap gap-3">
-        <div>
-          <h3 className="font-bold text-white text-base flex items-center gap-2">
-            <CalendarClock size={16} className="text-emerald-400" />
-            Weekly Trend — All Indices
+    <div className="bg-white border border-slate-200 overflow-hidden">
+      <div className="px-4 sm:px-6 py-5 border-b border-slate-200 flex items-center justify-between flex-wrap gap-3">
+        <div className="min-w-0">
+          <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
+            <CalendarClock size={16} className="text-emerald-600" />
+            Weekly Trend — <span style={{ color: meta.color }}>{meta.label}</span>
           </h3>
           <p className="text-xs text-slate-500 mt-1">
             Weekly aggregation (~5-day Sentinel-2 revisit), for spotting recent
             stress before it shows up in the quarterly forecast.
             {data?.period && (
-              <span className="ml-1 text-slate-600">
+              <span className="ml-1 text-slate-500">
                 · {data.period.from} → {data.period.to}
               </span>
             )}
             {data?.weeks_with_data != null && (
-              <span className="ml-1 text-yellow-500">
+              <span className="ml-1 text-amber-600">
                 · {data.weeks_with_data}/{data.weeks} weeks with usable imagery
               </span>
             )}
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <div className="flex rounded-lg border border-slate-700 overflow-hidden">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex border border-slate-200 overflow-hidden">
             {WINDOW_OPTIONS.map(opt => (
               <button
                 key={opt.weeks}
+                type="button"
                 onClick={() => setWeeks(opt.weeks)}
                 className={`px-3 py-1.5 text-xs font-medium transition-colors
                   ${weeks === opt.weeks
                     ? "bg-emerald-700 text-white"
-                    : "bg-transparent text-slate-400 hover:text-white"}`}
+                    : "bg-transparent text-slate-600 hover:text-slate-900"}`}
               >
                 {opt.label}
               </button>
             ))}
           </div>
           <button
+            type="button"
+            onClick={() => setShowAll(v => !v)}
+            aria-pressed={showAll}
+            className={`px-3 py-1.5 text-xs font-medium  border transition-colors
+              ${showAll ? "border-slate-400 text-slate-900 bg-slate-100" : "border-slate-200 text-slate-600 hover:text-slate-900"}`}
+          >
+            {showAll ? "Only " + meta.label : "Compare all"}
+          </button>
+          <button
+            type="button"
             onClick={() => fetchData(weeks)}
             disabled={loading}
-            className="flex items-center gap-1.5 border border-slate-700 text-slate-400 hover:text-white
-                       text-sm px-3 py-1.5 rounded-lg transition-colors disabled:opacity-50"
+            aria-label="Refresh weekly trend"
+            className="flex items-center gap-1.5 border border-slate-200 text-slate-600 hover:text-slate-900
+                       text-sm px-3 py-1.5  transition-colors disabled:opacity-50"
           >
             {loading ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />}
           </button>
         </div>
       </div>
 
-      <div className="p-6">
+      <div className="p-3 sm:p-6">
         {loading && !data && (
           <div className="h-72 flex items-center justify-center gap-2 text-slate-500 text-sm">
             <Loader2 size={16} className="animate-spin" /> Loading weekly data…
           </div>
         )}
         {error && (
-          <div className="rounded-xl border border-orange-700/40 bg-orange-950/20 p-4">
-            <p className="text-orange-400 text-sm">{error}</p>
+          <div className="border border-orange-200 bg-orange-50 p-4">
+            <p className="text-orange-700 text-sm">{error}</p>
           </div>
         )}
         {chartData && !error && (
           <>
-            <div className="h-72">
+            {latest && (
+              <div className="mb-4 flex flex-wrap items-end gap-x-6 gap-y-2">
+                <div>
+                  <p className="text-[10px] uppercase tracking-wider text-slate-500">Latest week · {latest.date}</p>
+                  <p className="text-2xl font-black" style={{ color: meta.color }}>
+                    {latest[activeIndex].value.toFixed(4)}
+                  </p>
+                </div>
+                {delta != null && (
+                  <div>
+                    <p className="text-[10px] uppercase tracking-wider text-slate-500">vs previous week</p>
+                    <p className={`text-base font-bold ${delta >= 0 ? "text-emerald-600" : "text-orange-700"}`}>
+                      {delta >= 0 ? "▲" : "▼"} {Math.abs(delta).toFixed(4)}
+                    </p>
+                  </div>
+                )}
+                {latest[activeIndex].tier && (
+                  <span className="text-xs font-bold px-2 py-0.5"
+                    style={{
+                      background: latest[activeIndex].tier.color + "22",
+                      color: latest[activeIndex].tier.color,
+                      border: `1px solid ${latest[activeIndex].tier.color}44`,
+                    }}>
+                    {latest[activeIndex].tier.label}
+                  </span>
+                )}
+              </div>
+            )}
+            <div className="h-64 sm:h-72">
               <Line data={chartData} options={chartOptions} plugins={[noDataBandsPlugin]} />
             </div>
             {missingCount > 0 && (
               <div className="mt-3 flex items-center gap-2 text-xs text-slate-500">
                 <span
-                  className="inline-block w-4 h-3 rounded-sm"
+                  className="inline-block w-4 h-3 shrink-0"
                   style={{
                     background: "repeating-linear-gradient(135deg, rgba(100,116,139,0.25) 0 3px, transparent 3px 6px)",
                     border: "1px solid rgba(100,116,139,0.3)",

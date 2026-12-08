@@ -97,25 +97,25 @@ export default function YieldAnalysisPanel({ history, forecast, ltv, activeIndex
       legend: {
         display: true,
         position: 'top',
-        labels: { color: '#94a3b8', font: { size: 11 }, boxWidth: 12, padding: 16, usePointStyle: true },
+        labels: { color: '#475569', font: { size: 11 }, boxWidth: 12, padding: 16, usePointStyle: true },
       },
       tooltip: {
-        backgroundColor: '#0f172a', borderColor: '#334155', borderWidth: 1,
-        titleColor: '#94a3b8', bodyColor: '#e2e8f0', padding: 10,
+        backgroundColor: '#ffffff', borderColor: '#e2e8f0', borderWidth: 1,
+        titleColor: '#475569', bodyColor: '#e2e8f0', padding: 10,
         callbacks: {
           label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y?.toFixed(4) ?? 'N/A'}`,
         },
       },
     },
     scales: {
-      x: { ticks: { color: '#64748b', font: { size: 11 } }, grid: { color: '#1e293b', borderDash: [4, 4] } },
+      x: { ticks: { color: '#64748b', font: { size: 11 } }, grid: { color: '#e2e8f0', borderDash: [4, 4] } },
       y: {
         ticks: { color: '#64748b', font: { size: 11 } },
-        grid: { color: '#1e293b', borderDash: [4, 4] },
+        grid: { color: '#e2e8f0', borderDash: [4, 4] },
         title: {
           display: true,
           text: META[activeIndex]?.label || activeIndex.toUpperCase(),
-          color: '#94a3b8',
+          color: '#475569',
           font: { size: 11, weight: '500' },
         },
       },
@@ -200,8 +200,8 @@ export default function YieldAnalysisPanel({ history, forecast, ltv, activeIndex
     plugins: {
       legend: { display: false }, // Géré en custom en haut si besoin
       tooltip: {
-        backgroundColor: '#0f172a', borderColor: '#334155', borderWidth: 1,
-        titleColor: '#94a3b8', bodyColor: '#e2e8f0', padding: 10,
+        backgroundColor: '#ffffff', borderColor: '#e2e8f0', borderWidth: 1,
+        titleColor: '#475569', bodyColor: '#e2e8f0', padding: 10,
         callbacks: {
           label: ctx => ` ${ctx.dataset.label}: ${activeIndex.toUpperCase()} ${ctx.parsed.x?.toFixed(3)}, Yield ${ctx.parsed.y?.toFixed(2)} t/ha`,
         },
@@ -211,12 +211,12 @@ export default function YieldAnalysisPanel({ history, forecast, ltv, activeIndex
       x: {
         type: 'linear',
         ticks: { color: '#64748b', font: { size: 11 } },
-        grid: { color: '#1e293b', borderDash: [4, 4] },
+        grid: { color: '#e2e8f0', borderDash: [4, 4] },
         title: { display: true, text: activeIndex.toUpperCase(), color: '#64748b', font: { size: 12 } },
       },
       y: {
         ticks: { color: '#64748b', font: { size: 11 } },
-        grid: { color: '#1e293b', borderDash: [4, 4] },
+        grid: { color: '#e2e8f0', borderDash: [4, 4] },
         title: { display: true, text: 'Yield (t/ha)', color: '#64748b', font: { size: 12 } },
       },
     },
@@ -234,20 +234,20 @@ export default function YieldAnalysisPanel({ history, forecast, ltv, activeIndex
   const hy2Year = recentYears[recentYears.length - 1] || 'N-1';
 
   return (
-    <div className="bg-slate-900 rounded-2xl border border-slate-800 shadow-xl overflow-hidden">
+    <div className="bg-white border border-slate-200 shadow-xl overflow-hidden">
       {/* En-tête */}
-      <div className="px-6 py-5 border-b border-slate-800 flex items-center justify-between gap-4 flex-wrap">
+      <div className="px-6 py-5 border-b border-slate-200 flex items-center justify-between gap-4 flex-wrap">
         <div>
-          <h3 className="font-semibold text-white text-base flex items-center gap-2">
+          <h3 className="font-semibold text-slate-900 text-base flex items-center gap-2">
             <span>🌾</span> Yield Analysis & ML Calibration
           </h3>
-          <p className="text-xs text-slate-400 mt-1">
-            Seasonal comparison and predictive modelling based on the <span className="text-white font-medium">{idxMeta.label || activeIndex.toUpperCase()}</span> index.
+          <p className="text-xs text-slate-600 mt-1">
+            Seasonal comparison and predictive modelling based on the <span className="text-slate-900 font-medium">{idxMeta.label || activeIndex.toUpperCase()}</span> index.
           </p>
         </div>
-        <div className="flex items-center gap-2 text-xs bg-slate-800/60 px-3 py-1.5 rounded-lg border border-slate-700/50">
-          <span className="w-2.5 h-2.5 rounded-full" style={{ background: idxMeta.color || '#10b981' }} />
-          <span className="text-slate-300">Active index:</span> <span className="text-white font-semibold">{idxMeta.label || activeIndex.toUpperCase()}</span>
+        <div className="flex items-center gap-2 text-xs bg-slate-100 px-3 py-1.5 border border-slate-200">
+          <span className="w-2.5 h-2.5" style={{ background: idxMeta.color || '#10b981' }} />
+          <span className="text-slate-700">Active index:</span> <span className="text-slate-900 font-semibold">{idxMeta.label || activeIndex.toUpperCase()}</span>
         </div>
       </div>
 
@@ -255,20 +255,20 @@ export default function YieldAnalysisPanel({ history, forecast, ltv, activeIndex
         {/* Graphique 1 : Saisonnier */}
         <div>
           <div className="mb-4">
-            <h4 className="font-medium text-slate-200 text-sm">Seasonal Trend (Quarterly)</h4>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <h4 className="font-medium text-slate-800 text-sm">Seasonal Trend (Quarterly)</h4>
+            <p className="text-xs text-slate-600 mt-0.5">
               Spot trend breaks compared with previous years.
             </p>
           </div>
-          <div className="h-72 bg-slate-950/30 p-4 rounded-xl border border-slate-800/60">
+          <div className="h-72 bg-slate-50 p-4 border border-slate-200">
             <Line data={annualChartData} options={annualOptions} />
           </div>
         </div>
 
         {/* Inputs de Calibration */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="rounded-xl border border-slate-800 bg-slate-950/40 p-4">
-            <label className="block text-xs font-semibold text-slate-300 mb-1">
+          <div className="border border-slate-200 bg-slate-50 p-4">
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
               Historical yield ({hy1Year})
             </label>
             <div className="relative">
@@ -278,15 +278,15 @@ export default function YieldAnalysisPanel({ history, forecast, ltv, activeIndex
                 value={hy1}
                 onChange={e => setHy1(e.target.value)}
                 placeholder="e.g. 1.8"
-                className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2
-                           text-sm text-white placeholder-slate-600
+                className="w-full  border border-slate-200 bg-white px-3 py-2
+                           text-sm text-slate-900 placeholder-slate-400
                            focus:border-emerald-500 focus:outline-none transition-colors"
               />
               <span className="absolute right-3 top-2.5 text-xs text-slate-500">t/ha</span>
             </div>
           </div>
-          <div className="rounded-xl border border-slate-800 bg-slate-950/40 p-4">
-            <label className="block text-xs font-semibold text-slate-300 mb-1">
+          <div className="border border-slate-200 bg-slate-50 p-4">
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
               Historical yield ({hy2Year})
             </label>
             <div className="relative">
@@ -296,8 +296,8 @@ export default function YieldAnalysisPanel({ history, forecast, ltv, activeIndex
                 value={hy2}
                 onChange={e => setHy2(e.target.value)}
                 placeholder="e.g. 1.8"
-                className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2
-                           text-sm text-white placeholder-slate-600
+                className="w-full  border border-slate-200 bg-white px-3 py-2
+                           text-sm text-slate-900 placeholder-slate-400
                            focus:border-emerald-500 focus:outline-none transition-colors"
               />
               <span className="absolute right-3 top-2.5 text-xs text-slate-500">t/ha</span>
@@ -310,7 +310,7 @@ export default function YieldAnalysisPanel({ history, forecast, ltv, activeIndex
             <button
               onClick={handleApply}
               className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white
-                         font-medium text-xs px-4 py-2.5 rounded-xl transition-all shadow-lg shadow-emerald-900/20"
+                         font-medium text-xs px-4 py-2.5  transition-all shadow-lg shadow-emerald-900/20"
             >
               ⚡ Apply calibration & recalculate
             </button>
@@ -319,43 +319,43 @@ export default function YieldAnalysisPanel({ history, forecast, ltv, activeIndex
 
         {/* Graphique 2 : Régression */}
         {regChartData && reg && (
-          <div className="border-t border-slate-800 pt-6">
+          <div className="border-t border-slate-200 pt-6">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
               <div>
                 <div className="flex items-center gap-2">
-                  <h4 className="font-medium text-slate-200 text-sm">Regression & Prediction Model</h4>
+                  <h4 className="font-medium text-slate-800 text-sm">Regression & Prediction Model</h4>
                   {reg.calibrated && (
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-medium">
+                    <span className="text-[10px] px-2 py-0.5 bg-emerald-50 text-emerald-600 border border-emerald-200 font-medium">
                       Calibrated
                     </span>
                   )}
                 </div>
-                <p className="text-xs text-slate-400 mt-0.5">
+                <p className="text-xs text-slate-600 mt-0.5">
                   Correlation between the index and the observed yields.
                 </p>
               </div>
 
               {reg.predicted_yield != null && (
-                <div className="rounded-xl bg-slate-950/60 border border-emerald-500/30 px-4 py-2.5 text-right">
-                  <span className="text-[10px] text-slate-400 uppercase tracking-wider block">Predicted yield</span>
-                  <span className="text-xl font-bold text-emerald-400">{reg.predicted_yield} <span className="text-xs font-normal">t/ha</span></span>
+                <div className="bg-slate-50 border border-emerald-200 px-4 py-2.5 text-right">
+                  <span className="text-[10px] text-slate-600 uppercase tracking-wider block">Predicted yield</span>
+                  <span className="text-xl font-bold text-emerald-600">{reg.predicted_yield} <span className="text-xs font-normal">t/ha</span></span>
                 </div>
               )}
             </div>
 
-            <div className="h-72 bg-slate-950/30 p-4 rounded-xl border border-slate-800/60">
+            <div className="h-72 bg-slate-50 p-4 border border-slate-200">
               <Line data={regChartData} options={regOptions} />
             </div>
 
             {/* Légende personnalisée épurée & métriques */}
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-4 text-xs text-slate-400 bg-slate-950/40 p-3 rounded-xl border border-slate-800/60">
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-4 text-xs text-slate-600 bg-slate-50 p-3 border border-slate-200">
               <div className="flex flex-wrap items-center gap-4">
-                <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-sky-400"></span> Historical</span>
-                <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-indigo-400"></span> Regression</span>
-                <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-rose-500"></span> Analyst</span>
-                <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-amber-400"></span> Prediction</span>
+                <span className="flex items-center gap-1.5"><span className="w-2 h-2 bg-sky-400"></span> Historical</span>
+                <span className="flex items-center gap-1.5"><span className="w-2 h-2 bg-indigo-400"></span> Regression</span>
+                <span className="flex items-center gap-1.5"><span className="w-2 h-2 bg-rose-500"></span> Analyst</span>
+                <span className="flex items-center gap-1.5"><span className="w-2 h-2 bg-amber-400"></span> Prediction</span>
               </div>
-              <div className="flex items-center gap-3 font-mono text-[11px] text-slate-300">
+              <div className="flex items-center gap-3 font-mono text-[11px] text-slate-700">
                 <span>R² = {reg.r2}</span>
                 <span>Slope = {reg.slope}</span>
               </div>

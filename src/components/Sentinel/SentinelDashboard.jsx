@@ -26,14 +26,26 @@ import CropPredictionPanel from "./panels/CropPredictionPanel";
 import SoilCarbonPanel from "./panels/SoilCarbonPanel";
 import TreeCO2Panel from "./panels/TreeCO2Panel";
 import ForestAreaChangePanel from "./panels/ForestAreaChangePanel";
+import IndexPicker from "./panels/IndexPicker";
+import WeeklyTrendPanel from "./panels/WeeklyTrendPanel";
+import useActiveIndex from "./utils/useActiveIndex";
+import { CollapsibleCard } from "../Eudr/dds/ddsViews";
 
-
-
-
-export default function SentinelDashboard({ entityType = 'farm', mode = 'account', geojson = null, phone = null, initialData = null, farmInfo = null, entityId: entityIdProp = null }) {
+/**
+ * Tableau de bord satellite, partagé par « Satellite index » et « Imagery » :
+ * mêmes données, même sélecteur d'indice, mêmes panneaux.
+ *  - variant="index"   : cartes d'indice, courbe + prévision, tableaux, LTV, rendement,
+ *                        classification, carbone du sol, prédiction de culture (forêt : surface, CO₂)
+ *  - variant="imagery" : vue image — indice actif, jauges, saison vs pluie, LTV, rendement,
+ *                        tendance hebdomadaire, classification
+ */
+export default function SentinelDashboard({ entityType = 'farm', mode = 'account', geojson = null, phone = null, initialData = null, farmInfo = null, entityId: entityIdProp = null, stickyTop = null, variant = 'index' }) {
   const params = useParams();
   const location = useLocation();
   const isGuest = mode === 'guest';
+  const isImagery = variant === 'imagery';
+  // Barre collante : sous l'en-tête de l'application (h-16), sauf en invité (pas d'en-tête)
+  const stickyClass = stickyTop || (isGuest ? 'top-0' : 'top-16');
 
   const rawId = entityIdProp || params.farmId || params.forestId || location.state?.farmId || location.state?.forestId || null;
   const entityId = (rawId && rawId !== 'undefined' && rawId !== 'null') ? String(rawId).trim() : null;
@@ -43,7 +55,7 @@ export default function SentinelDashboard({ entityType = 'farm', mode = 'account
   const [data, setData] = useState(isGuest && initialData ? initialData : null);
   const [loading, setLoading] = useState(!(isGuest && initialData));
   const [error, setError] = useState(null);
-  const [active, setActive] = useState('ndvi');
+  const [active, setActive] = useActiveIndex();
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState(null);
 
@@ -136,13 +148,13 @@ export default function SentinelDashboard({ entityType = 'farm', mode = 'account
   if (loading) return <Spinner />;
 
   if (error || !data) return (
-    <div className="flex items-center justify-center min-h-screen bg-slate-950">
-      <div className="bg-slate-900 rounded-2xl border border-slate-700 p-8 max-w-sm text-center">
+    <div className="flex items-center justify-center min-h-screen bg-slate-50">
+      <div className="bg-white border border-slate-200 p-8 max-w-sm text-center">
         <Satellite size={48} className="text-slate-700 mx-auto mb-4" />
-        <h2 className="text-white font-bold text-lg mb-2">Satellite Data Unavailable</h2>
-        <p className="text-slate-400 text-sm mb-4">{error || 'No data returned'}</p>
+        <h2 className="text-slate-900 font-bold text-lg mb-2">Satellite Data Unavailable</h2>
+        <p className="text-slate-600 text-sm mb-4">{error || 'No data returned'}</p>
         <button onClick={() => fetchData()}
-          className="bg-emerald-600 hover:bg-emerald-500 text-white px-5 py-2 rounded-full text-sm font-semibold transition-colors">
+          className="bg-emerald-600 hover:bg-emerald-500 text-white px-5 py-2 text-sm font-semibold transition-colors">
           Retry
         </button>
       </div>
@@ -158,15 +170,15 @@ export default function SentinelDashboard({ entityType = 'farm', mode = 'account
   ];
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white">
-      <div className="sticky top-0 z-20 bg-slate-950/90 backdrop-blur border-b border-slate-800">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-4 flex-wrap">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-full bg-emerald-900 flex items-center justify-center">
-              <Satellite size={16} className="text-emerald-400" />
+    <div className="light-panel min-h-screen bg-slate-50 text-slate-900">
+      <div className={`sticky ${stickyClass} z-20 bg-white/90 backdrop-blur border-b border-slate-200`}>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="w-8 h-8 bg-emerald-100 flex items-center justify-center">
+              <Satellite size={16} className="text-emerald-600" />
             </div>
             <div>
-              <p className="font-bold text-white text-sm leading-tight">{data.name}</p>
+              <p className="font-bold text-slate-900 text-sm leading-tight">{data.name}</p>
               <p className="text-xs text-slate-500">
                 Sentinel-2 · {data.period?.from} → {data.period?.to}
               </p>
@@ -175,10 +187,10 @@ export default function SentinelDashboard({ entityType = 'farm', mode = 'account
 
           <div className="flex gap-2 flex-wrap">
             {data?.from_cache && (
-              <span className="flex items-center gap-1 text-xs text-slate-500 border border-slate-700 px-2 py-1 rounded-lg">
+              <span className="flex items-center gap-1 text-xs text-slate-500 border border-slate-200 px-2 py-1">
                 <Database size={11} /> Cached
                 {data.cache_stale && (
-                  <span className="text-yellow-500 flex items-center gap-0.5 ml-1">
+                  <span className="text-amber-600 flex items-center gap-0.5 ml-1">
                     <AlertTriangle size={10} /> stale
                   </span>
                 )}
@@ -189,44 +201,52 @@ export default function SentinelDashboard({ entityType = 'farm', mode = 'account
             )}
             <button
               onClick={() => fetchData({ refresh: true })}
-              className="flex items-center gap-1.5 border border-slate-600 text-slate-400 hover:text-white
-                         text-sm px-3 py-1.5 rounded-lg transition-colors">
+              className="flex items-center gap-1.5 border border-slate-300 text-slate-600 hover:text-slate-900
+                         text-sm px-3 py-1.5  transition-colors">
               <RefreshCw size={13} /> Fresh
             </button>
             <button
               onClick={() => fetchData()}
-              className="flex items-center gap-1.5 border border-slate-700 text-slate-500 hover:text-slate-300
-                         text-sm px-3 py-1.5 rounded-lg transition-colors">
+              className="flex items-center gap-1.5 border border-slate-200 text-slate-500 hover:text-slate-800
+                         text-sm px-3 py-1.5  transition-colors">
               <Zap size={13} /> Cache
             </button>
-            {type === 'farm' && (
+            {type === 'farm' && !isImagery && (
               <button
                 onClick={() => { setExportError(null); handleExportPdf(); }}
                 disabled={exporting}
                 className="flex items-center gap-1.5 bg-emerald-700 hover:bg-emerald-600 disabled:opacity-50
-                           text-white text-sm px-4 py-1.5 rounded-lg transition-colors font-medium">
+                           text-white text-sm px-4 py-1.5  transition-colors font-medium">
                 {exporting ? <Loader2 size={13} className="animate-spin" /> : <Download size={13} />}
                 {exporting ? 'Generating…' : isGuest ? 'Download PDF' : 'PDF'}
               </button>
             )}
           </div>
         </div>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 pb-2">
+          <IndexPicker data={data} active={active} onChange={setActive} />
+          <p className="text-[11px] text-slate-500 mt-1">
+            All charts, tables and calculations below use <span className="font-semibold" style={{ color: META[active].color }}>{META[active].label} · {META[active].full}</span>
+          </p>
+        </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 py-6 space-y-6">
         {exportError && (
-          <p role="alert" className="flex items-center gap-2 text-sm text-red-300 bg-red-950/40 border border-red-900 rounded-lg px-4 py-2">
+          <p role="alert" className="flex items-center gap-2 text-sm text-red-700 bg-red-50 border border-red-200 px-4 py-2">
             <AlertTriangle size={14} /> {exportError}
           </p>
         )}
         <OutOfBoundsAlert items={data.out_of_bounds} />
 
-        {groups.map(({ title, Icon: GIcon, keys }) => (
+        {/* Imagery : l'indice actif en tête ; Satellite index : toutes les cartes d'indice */}
+        {isImagery && <IndexCard idx={active} data={data} active />}
+        {!isImagery && groups.map(({ title, Icon: GIcon, keys }) => (
           <div key={title}>
             <p className="text-xs font-semibold text-slate-500 uppercase tracking-widest mb-2 flex items-center gap-1.5">
               <GIcon size={12} /> {title}
             </p>
-            <div className={`grid gap-3 ${keys.length === 2 ? 'grid-cols-2' : 'grid-cols-3'}`}>
+            <div className={`grid gap-3 grid-cols-1 min-[420px]:grid-cols-2 ${keys.length === 2 ? '' : 'lg:grid-cols-3'}`}>
               {keys.map(idx => (
                 <IndexCard
                   key={idx} idx={idx} data={data}
@@ -237,17 +257,20 @@ export default function SentinelDashboard({ entityType = 'farm', mode = 'account
             </div>
           </div>
         ))}
-        <IndexGaugePanel data={data} />
+        <IndexGaugePanel data={data} activeIndex={active} onSelect={setActive} />
         {type === 'farm' && (
           <SeasonalNdviRainfallPanel
             entityId={entityId} entityType={type}
             isGuest={isGuest} geojson={geojson} phone={phone}
+            activeIndex={active} onIndexChange={setActive}
           />
         )}
 
-        <div className="bg-slate-900 rounded-2xl border border-slate-800 p-5">
+        {!isImagery && (
+          <>
+        <div className="bg-white border p-4 sm:p-5 transition-colors" style={{ borderColor: META[active].color + '55' }}>
           <div className="mb-1">
-            <h3 className="font-bold text-white flex items-center gap-2">
+            <h3 className="font-bold text-slate-900 flex items-center gap-2">
               {React.createElement(META[active].Icon, { size: 16, style: { color: META[active].color } })}
               {META[active].full}
             </h3>
@@ -257,13 +280,13 @@ export default function SentinelDashboard({ entityType = 'farm', mode = 'account
           </div>
           <div className="flex flex-wrap gap-2 mb-4 mt-2">
             {(data.tiers_meta?.[active] || []).map(t => (
-              <span key={t.label} className="text-xs px-2 py-0.5 rounded-full font-medium"
+              <span key={t.label} className="text-xs px-2 py-0.5 font-medium"
                 style={{ background: t.color + '22', color: t.color, border: `1px solid ${t.color}44` }}>
                 {t.label}
               </span>
             ))}
           </div>
-          <div className="h-72">
+          <div className="h-64 sm:h-72">
             <Line
               data={buildChartData(active, history, forecast[active] || [])}
               options={CHART_OPTIONS}
@@ -271,37 +294,34 @@ export default function SentinelDashboard({ entityType = 'farm', mode = 'account
           </div>
         </div>
 
-        <div className="bg-slate-900 rounded-2xl border border-slate-800 overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-800">
-            <h3 className="font-bold text-white text-sm flex items-center gap-2">
-              <Activity size={14} className="text-emerald-400" /> 1-Year Forecast — All Indices
-            </h3>
-          </div>
-          <div className="overflow-x-auto">
+        {/* Tableaux détaillés : repliés par défaut (choix mémorisé) */}
+        <CollapsibleCard id="sat-forecast" flat defaultOpen={false} icon={Activity} title="1-Year Forecast — All Indices">
+          <div className="overflow-x-auto -mx-4 -mb-4 border-t border-slate-200" role="region" aria-label="1-year forecast">
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-left text-xs uppercase tracking-wide text-slate-500 border-b border-slate-800">
+                <tr className="text-left text-xs uppercase tracking-wide text-slate-500 border-b border-slate-200">
                   <th className="px-5 py-3">Quarter</th>
                   {Object.entries(META).map(([idx, m]) => (
-                    <td key={idx} className="px-4 py-3 text-center">
-                      <div className="flex items-center justify-center gap-1">
+                    <th key={idx} scope="col" className={`px-2 py-2 text-center font-semibold ${idx === active ? 'bg-emerald-50/70' : ''}`}>
+                      <button type="button" onClick={() => setActive(idx)} aria-pressed={idx === active}
+                        className={`mx-auto flex items-center justify-center gap-1  px-2 py-1 transition-colors ${idx === active ? 'text-slate-900' : 'hover:text-slate-800'}`}>
                         <m.Icon size={11} style={{ color: m.color }} /> {m.label}
-                      </div>
-                    </td>
+                      </button>
+                    </th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {(forecast.ndvi || []).map((fc, i) => (
-                  <tr key={i} className="border-t border-slate-800 hover:bg-slate-800/50 transition-colors">
-                    <td className="px-5 py-3 font-mono text-slate-300">{fc.quarter}</td>
+                  <tr key={i} className="border-t border-slate-200 hover:bg-slate-50 transition-colors">
+                    <td className="px-5 py-3 font-mono text-slate-700">{fc.quarter}</td>
                     {Object.keys(META).map(idx => {
                       const f = forecast[idx]?.[i];
                       if (!f) return (
-                        <td key={idx} className="px-4 py-3 text-center text-slate-600">—</td>
+                        <td key={idx} className={`px-4 py-3 text-center text-slate-500 ${idx === active ? 'bg-emerald-50/70' : ''}`}>—</td>
                       );
                       return (
-                        <td key={idx} className="px-4 py-3 text-center">
+                        <td key={idx} className={`px-4 py-3 text-center ${idx === active ? 'bg-emerald-50/70' : 'opacity-70'}`}>
                           <div className="flex flex-col items-center gap-1">
                             <span className="font-bold" style={{ color: META[idx].color }}>
                               {f.value.toFixed(4)}
@@ -315,57 +335,53 @@ export default function SentinelDashboard({ entityType = 'farm', mode = 'account
                 ))}
                 {!(forecast.ndvi?.length) && (
                   <tr>
-                    <td colSpan={9} className="px-5 py-6 text-center text-slate-600 text-sm">
-                      No forecast data — install Prophet: <code className="text-slate-400">pip install prophet</code>
+                    <td colSpan={9} className="px-5 py-6 text-center text-slate-500 text-sm">
+                      No forecast data — install Prophet: <code className="text-slate-600">pip install prophet</code>
                     </td>
                   </tr>
                 )}
               </tbody>
             </table>
           </div>
-        </div>
+        </CollapsibleCard>
 
-        <div className="bg-slate-900 rounded-2xl border border-slate-800 overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-800">
-            <h3 className="font-bold text-white text-sm flex items-center gap-2">
-              <BarChart2 size={14} className="text-emerald-400" /> Historical Data — 5 Years
-            </h3>
-          </div>
-          <div className="overflow-x-auto max-h-72 overflow-y-auto">
+        <CollapsibleCard id="sat-history" flat defaultOpen={false} icon={BarChart2} title="Historical Data — 5 Years">
+          <div className="overflow-x-auto max-h-72 overflow-y-auto -mx-4 -mb-4 border-t border-slate-200" role="region" aria-label="5-year history">
             <table className="w-full text-xs">
-              <thead className="sticky top-0 bg-slate-900">
-                <tr className="text-left uppercase tracking-wide text-slate-500 border-b border-slate-800">
+              <thead className="sticky top-0 bg-white">
+                <tr className="text-left uppercase tracking-wide text-slate-500 border-b border-slate-200">
                   <th className="px-5 py-2">Date</th>
                   {Object.entries(META).map(([idx, m]) => (
-                    <td key={idx} className="px-4 py-2 text-center">
-                      <div className="flex items-center justify-center gap-1">
+                    <th key={idx} scope="col" className={`px-2 py-1.5 text-center font-semibold ${idx === active ? 'bg-slate-100' : ''}`}>
+                      <button type="button" onClick={() => setActive(idx)} aria-pressed={idx === active}
+                        className={`mx-auto flex items-center justify-center gap-1  px-2 py-1 transition-colors ${idx === active ? 'text-slate-900' : 'hover:text-slate-800'}`}>
                         <m.Icon size={10} style={{ color: m.color }} /> {m.label}
-                      </div>
-                    </td>
+                      </button>
+                    </th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {[...history].reverse().map((row, i) => (
-                  <tr key={i} className="border-t border-slate-800 hover:bg-slate-800/30">
-                    <td className="px-5 py-2 font-mono text-slate-400">{row.date}</td>
+                  <tr key={i} className="border-t border-slate-200 hover:bg-slate-50">
+                    <td className="px-5 py-2 font-mono text-slate-600">{row.date}</td>
                     {Object.keys(META).map(idx => {
                       const d = row[idx];
                       return (
-                        <td key={idx} className="px-4 py-2 text-center">
+                        <td key={idx} className={`px-4 py-2 text-center ${idx === active ? 'bg-emerald-50/70' : 'opacity-70'}`}>
                           {d?.value != null ? (
                             <div className="flex flex-col items-center gap-0.5">
                               <span className="font-semibold" style={{ color: d.tier?.color }}>
                                 {d.value.toFixed(4)}
                               </span>
                               {d.raw != null && d.raw !== d.value && (
-                                <span className="text-orange-500 font-mono" style={{ fontSize: '9px' }}>
+                                <span className="text-orange-600 font-mono" style={{ fontSize: '9px' }}>
                                   raw {d.raw.toFixed(4)}
                                 </span>
                               )}
                             </div>
                           ) : (
-                            <span className="text-slate-600">—</span>
+                            <span className="text-slate-500">—</span>
                           )}
                         </td>
                       );
@@ -375,7 +391,9 @@ export default function SentinelDashboard({ entityType = 'farm', mode = 'account
               </tbody>
             </table>
           </div>
-        </div>
+        </CollapsibleCard>
+          </>
+        )}
 
         {/* ✅ LTV and Yield Analysis work for guest polygons too — handleLTVUpdate
             already has a guest branch (POST /api/sentinel/guest/sat-index). */}
@@ -403,6 +421,10 @@ export default function SentinelDashboard({ entityType = 'farm', mode = 'account
           />
         )}
 
+        {isImagery && (type === 'farm' || type === 'forest') && !isGuest && (
+          <WeeklyTrendPanel entityId={entityId} entityType={type} activeIndex={active} />
+        )}
+
         {/* {(type === 'farm' || type === 'forest') && !isGuest && (
           <YearlyPolygonMapGrid
             entityId={entityId}
@@ -419,8 +441,12 @@ export default function SentinelDashboard({ entityType = 'farm', mode = 'account
             isGuest={isGuest}
             geojson={geojson}
             phone={phone}
+            activeIndex={active}
+            onSelect={setActive}
           />
         )}
+        {!isImagery && (
+          <>
         {type === 'farm' && (
           <SoilCarbonPanel
             entityId={entityId} entityType={type}
@@ -440,10 +466,12 @@ export default function SentinelDashboard({ entityType = 'farm', mode = 'account
         {type === 'forest' && !isGuest && (
           <TreeCO2Panel entityId={entityId} entityType={type} />
         )}
+          </>
+        )}
 
-        <p className="text-center text-xs text-slate-600 pb-4">
-          Sentinel-2 L2A · Statistical API · Max cloud cover 30% · Quarterly aggregation ·
-          Forecast: Prophet ML · 80% confidence interval
+        <p className="text-center text-xs text-slate-500 pb-4">
+          Sentinel-2 L2A · Statistical API · Max cloud cover 30% · Quarterly aggregation
+          {!isImagery && ' · Forecast: Prophet ML · 80% confidence interval'}
         </p>
       </div>
     </div>
