@@ -8,7 +8,7 @@ import { BRAND } from './brand.js'
 // render from the domain; this also covers a build forced with VITE_BRAND).
 document.title = BRAND.name
 const icon = document.getElementById('brand-icon')
-if (icon) icon.href = BRAND.key === '2tume' ? '/2tume-icon.svg' : '/parrotlogo.svg'
+if (icon) icon.href = '/parrotlogo.svg'
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

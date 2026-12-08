@@ -99,13 +99,9 @@ const buildMenus = (isAdmin, role, permissions = {}, hasWbii = false) => {
       id: "exchange", label: "Exchange", Icon: TbPackages,
       show: isAdmin,
       items: [
-        { label: "Receipts",            href: "/2tume/receipts",   Icon: TbPackages },
-        { label: "Warehouse Dashboard", href: "/2tume/dashboard",  Icon: TbChartBar },
         { label: "Quality & Grades",    href: "/2tume/quality",    Icon: TbTag },
         { label: "Varieties",           href: "/2tume/varieties",  Icon: TbPlant2 },
-        { label: "Warehouses", href: "/2tume/warehouses", Icon: TbPackages },
         { label: "Members",    href: "/2tume/members",    Icon: MdManageAccounts },
-        { label: "OTC contracts", href: "/2tume/otc",     Icon: TbPackages },
             ],
     },
     {
@@ -360,7 +356,7 @@ const Layout = ({ children }) => {
           <Link to={BRAND.home} className="flex items-center gap-2.5 shrink-0 group">
             <div className="w-9 h-9 rounded-full overflow-hidden ring-2 ring-white/30
                             group-hover:ring-white/60 transition-all duration-300 shadow-md">
-              <img src={TUME ? "/2tume-icon.svg" : parrot} alt={BRAND.name} className="w-full h-full object-cover" />
+              <img src={parrot} alt={BRAND.name} className="w-full h-full object-cover" />
             </div>
             <span className={`text-white font-bold text-lg tracking-tight transition-colors duration-200
                              ${TUME ? "group-hover:text-[#ffb072]" : "group-hover:text-teal-200"}`}>

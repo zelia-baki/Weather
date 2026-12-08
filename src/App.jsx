@@ -144,22 +144,13 @@ import CustomerManager from './components/Ecommerce/CustomerManager.jsx';
 //2TUME
 import VarietyManager from './components/crop/VarietyManager.jsx';
 import ShopLanding from './components/Shop/ShopLanding.jsx';
-import TumeLanding from './components/Shop/TumeLanding.jsx';
 import LegalPage from './components/Shop/LegalPage.jsx';
-import TumeLogin from './components/main/TumeLogin.jsx';
 import QualityManager from './components/crop/QualityManager.jsx';
 
 
 //RECEIPTS
-import ReceiptReception from './components/Receipt/ReceiptReception.jsx';
-import ReceiptManager from './components/Receipt/ReceiptManager.jsx';
-import ReceiptVerify from './components/Receipt/ReceiptVerify.jsx';
-import WarehouseDashboard from './components/Receipt/WarehouseDashboard.jsx';
-import WarehouseManager from './components/Receipt/WarehouseManager.jsx';
 import MembershipManager from './components/Membership/MembershipManager.jsx';
 import { MembershipPage, MembershipApply } from './components/Membership/MembershipPage.jsx';
-import OtcPage from './components/Otc/OtcPage.jsx';
-import OtcManager from './components/Otc/OtcManager.jsx';
 
 
 import SubscribeCheckout from './components/Shop/SubscribeCheckout.jsx';
@@ -432,19 +423,11 @@ const layoutRoutes = [
   { path: '/ordermanager', component: <OrderManager />, roles: ROLES.ADMIN, adminOnly: true },
   { path: '/customermanager', component: <CustomerManager />, roles: ROLES.ADMIN, adminOnly: true },
   { path: '/qualitymanager', component: <QualityManager />, roles: ROLES.ADMIN, adminOnly: true },
-  { path: '/receipts/new', component: <ReceiptReception />, roles: ROLES.WAREHOUSE },
-  { path: '/receipts',     component: <ReceiptManager />,   roles: ROLES.WAREHOUSE },
-  { path: '/receipts/new', component: <ReceiptReception />, roles: ROLES.WAREHOUSE },
-  { path: '/warehousedashboard', component: <WarehouseDashboard />, roles: ROLES.WAREHOUSE },
-    // ── 2tume — commodity exchange ──
-  { path: '/2tume/receipts',      component: <ReceiptManager />,      roles: ROLES.WAREHOUSE },
-  { path: '/2tume/receipts/new',  component: <ReceiptReception />,    roles: ROLES.WAREHOUSE },
-  { path: '/2tume/dashboard',     component: <WarehouseDashboard />,  roles: ROLES.WAREHOUSE },
+    // Quality, varieties and members (left from the 2tume exchange; receipts,
+    // warehouses and OTC now live only in the 2tume app).
   { path: '/2tume/quality',       component: <QualityManager />,      roles: ROLES.ADMIN, adminOnly: true },
   { path: '/2tume/varieties',     component: <VarietyManager />,      roles: ROLES.FARM },
-  { path: '/2tume/warehouses', component: <WarehouseManager />, roles: ROLES.WAREHOUSE },
   { path: '/2tume/members',    component: <MembershipManager />, roles: ROLES.ADMIN, adminOnly: true },
-  { path: '/2tume/otc',        component: <OtcManager />,        roles: ROLES.ADMIN, adminOnly: true },
 
 
     { path: '/subscriptionmanager', component: <SubscriptionManager />, roles: ROLES.ADMIN, adminOnly: true },
@@ -478,7 +461,7 @@ function App() {
         {/* On 2tume.com "/" is the storefront landing (inside ShopLayout, below). */}
         {!BRAND.landingIsShop && <Route path="/" element={<Landipage />} />}
         <Route path="/landipage"              element={<Landing />} />
-        <Route path="/login"                  element={BRAND.key === '2tume' ? <TumeLogin /> : <Login />} />
+        <Route path="/login"                  element={<Login />} />
         <Route path="/contactus"              element={<ContactUs />} />
         <Route path="/signup"                 element={<SignUp />} />
         <Route path="/barnav"                 element={<BarNav />} />
@@ -493,17 +476,14 @@ function App() {
         <Route path="/payment/error"     element={<PaymentError />} />
         {/* Storefront landing: same header, cart and footer as the shop. */}
         <Route element={<ShopLayout />}>
-          {/* 2tume has its own landing (the exchange); Nkusu keeps ShopLanding. */}
-          <Route path="/welcome" element={BRAND.key === '2tume' ? <TumeLanding /> : <ShopLanding />} />
-          {BRAND.landingIsShop && <Route path="/" element={BRAND.key === '2tume' ? <TumeLanding /> : <ShopLanding />} />}
+          <Route path="/welcome" element={<ShopLanding />} />
+          {BRAND.landingIsShop && <Route path="/" element={<ShopLanding />} />}
           {/* Legal pages, linked from the storefront footer */}
           <Route path="/privacy" element={<LegalPage doc="privacy" />} />
           <Route path="/terms" element={<LegalPage doc="terms" />} />
           {/* Exchange membership: overview and application (filled in by the applicant) */}
           {BRAND.key === '2tume' && <Route path="/membership" element={<MembershipPage />} />}
           {BRAND.key === '2tume' && <Route path="/membership/apply" element={<MembershipApply />} />}
-          {/* OTC market: negotiated spot deals between verified members (2tume only, like membership) */}
-          {BRAND.key === '2tume' && <Route path="/otc" element={<OtcPage />} />}
         </Route>
 
         {/* ── Boutique et enchères : même coquille ── */}
@@ -536,8 +516,6 @@ function App() {
                 {/* ── Pour 2TUME ── */}
 
         <Route element={<ShopLayout />}>
-          <Route path="/verify"         element={<ReceiptVerify />} />
-          <Route path="/verify/:serial" element={<ReceiptVerify />} />
           {/* Public page of a QR receipt: the printed QR only holds this link */}
           <Route path="/trace/:hash"    element={<QrTrace />} />
         </Route>

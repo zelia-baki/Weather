@@ -4,7 +4,6 @@ import { BRAND } from '../../brand';
 import { CartProvider, useCart } from '../../context/CartContext';
 import LiveAuctionBar from '../Auction/LiveAuctionBar';
 import AuctionPopup from '../Auction/AuctionPopup';
-import AccountMenu from './AccountMenu';
 import { ActivityFeed, LIVE_CSS, IS_TUME } from './live';
 import {
   BG, INK, BROWN, GREEN, BORDER, MUTED, FAINT, sans, serif, FONTS_URL, EASE,
@@ -142,7 +141,6 @@ const ShopHeader = () => {
         </nav>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
-          {IS_TUME && <AccountMenu night={night} />}
           <CartButton night={night} />
           <button onClick={() => setOpen(o => !o)} aria-label="Menu" aria-expanded={open}
             className="shop-nav-toggle"
