@@ -135,6 +135,7 @@ import ShopLayout from './components/Shop/ShopLayout.jsx';
 import ShopPage from './components/Shop/ShopPage.jsx';
 import ProductDetail from './components/Shop/ProductDetail.jsx';
 import OurStory from './components/Shop/OurStory.jsx';
+import WholesalePage from './components/Shop/WholesalePage.jsx';
 import SalesDashboard from './components/Ecommerce/SalesDashboard.jsx';
 import SoldProductsDashboard from './components/Ecommerce/SoldProductsDashboard.jsx';
 import OrderManager from './components/Ecommerce/OrderManager.jsx';
@@ -520,6 +521,8 @@ function App() {
 
         <Route element={<ShopLayout />}>
           <Route path="/auctions"        element={<AuctionsIndex />} />
+          {/* Business buyers: enquiry form (Nkusu menu, in the place of Verify) */}
+          <Route path="/wholesale"       element={<WholesalePage />} />
           <Route path="/auction/lot/:id" element={<LotDetail />} />
           <Route path="/auction/:slug"   element={<AuctionPage />} />
           
