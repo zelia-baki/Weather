@@ -68,9 +68,9 @@ export default function ForestAreaChangePanel({ entityId }) {
     responsive: true,
     maintainAspectRatio: false,
     interaction: { mode: "index", intersect: false },
-    plugins: { legend: { labels: { color: "#94a3b8", font: { size: 11 } } } },
+    plugins: { legend: { labels: { color: "#475569", font: { size: 11 } } } },
     scales: {
-      x: { ticks: { color: "#64748b", font: { size: 10 } }, grid: { color: "#1e293b" } },
+      x: { ticks: { color: "#64748b", font: { size: 10 } }, grid: { color: "#e2e8f0" } },
       area: {
         position: "right",
         title: { display: true, text: "Forest area (ha)", color: "#64748b" },
@@ -79,17 +79,17 @@ export default function ForestAreaChangePanel({ entityId }) {
       change: {
         position: "left",
         title: { display: true, text: "Change (ha)", color: "#64748b" },
-        ticks: { color: "#64748b" }, grid: { color: "#1e293b" },
+        ticks: { color: "#64748b" }, grid: { color: "#e2e8f0" },
       },
     },
   };
 
   return (
-    <div className="bg-slate-900 rounded-2xl border border-slate-800 overflow-hidden">
-      <div className="px-6 py-5 border-b border-slate-800 flex items-center justify-between flex-wrap gap-3">
+    <div className="bg-white border border-slate-200 overflow-hidden">
+      <div className="px-6 py-5 border-b border-slate-200 flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h3 className="font-bold text-white text-base flex items-center gap-2">
-            <Trees size={16} className="text-emerald-500" />
+          <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
+            <Trees size={16} className="text-emerald-700" />
             Monthly Forest Area Change
           </h3>
           <p className="text-xs text-slate-500 mt-1">
@@ -100,16 +100,16 @@ export default function ForestAreaChangePanel({ entityId }) {
         <div className="flex gap-2">
           {PERIODS.map((p) => (
             <button key={p} onClick={() => setMonths(p)} disabled={loading}
-              className={`text-sm px-3 py-1.5 rounded-lg border transition-colors disabled:opacity-50 ${
+              className={`text-sm px-3 py-1.5  border transition-colors disabled:opacity-50 ${
                 months === p
                   ? "bg-emerald-700 border-emerald-600 text-white"
-                  : "border-slate-700 text-slate-400 hover:text-white"}`}>
+                  : "border-slate-200 text-slate-600 hover:text-slate-900"}`}>
               {p === 60 ? "5 yr" : `${p} mo`}
             </button>
           ))}
           <button onClick={fetchData} disabled={loading} aria-label="Refresh"
-            className="flex items-center border border-slate-700 text-slate-400 hover:text-white
-                       text-sm px-3 py-1.5 rounded-lg transition-colors disabled:opacity-50">
+            className="flex items-center border border-slate-200 text-slate-600 hover:text-slate-900
+                       text-sm px-3 py-1.5  transition-colors disabled:opacity-50">
             {loading ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />}
           </button>
         </div>
@@ -117,32 +117,32 @@ export default function ForestAreaChangePanel({ entityId }) {
 
       <div className="p-6">
         {loading && <p className="text-slate-500 text-sm">Loading Sentinel-2 months…</p>}
-        {error && !loading && <p className="text-orange-400 text-sm">{error}</p>}
+        {error && !loading && <p className="text-orange-700 text-sm">{error}</p>}
 
         {data && !error && !loading && (
           <>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
-              <div className="rounded-xl border border-slate-800 bg-slate-950 p-4 text-center">
+              <div className="border border-slate-200 bg-slate-50 p-4 text-center">
                 <p className="text-xs text-slate-500 uppercase">Forest area now</p>
-                <p className="text-2xl font-black text-emerald-500">{fmt(data.current_forest_area_ha)}</p>
-                <p className="text-xs text-slate-600">of {fmt(data.area_ha)} ha</p>
+                <p className="text-2xl font-black text-emerald-700">{fmt(data.current_forest_area_ha)}</p>
+                <p className="text-xs text-slate-500">of {fmt(data.area_ha)} ha</p>
               </div>
-              <div className="rounded-xl border border-slate-800 bg-slate-950 p-4 text-center">
+              <div className="border border-slate-200 bg-slate-50 p-4 text-center">
                 <p className="text-xs text-slate-500 uppercase">Net change</p>
-                <p className={`text-xl font-bold ${net < 0 ? "text-red-400" : "text-emerald-400"}`}>
+                <p className={`text-xl font-bold ${net < 0 ? "text-red-700" : "text-emerald-600"}`}>
                   {fmt(net, 2, true)} ha
                 </p>
-                <p className="text-xs text-slate-600">{fmt(data.net_change_pct, 2, true)} %</p>
+                <p className="text-xs text-slate-500">{fmt(data.net_change_pct, 2, true)} %</p>
               </div>
-              <div className="rounded-xl border border-slate-800 bg-slate-950 p-4 text-center">
+              <div className="border border-slate-200 bg-slate-50 p-4 text-center">
                 <p className="text-xs text-slate-500 uppercase">Largest monthly loss</p>
-                <p className="text-xl font-bold text-slate-200">{fmt(data.largest_monthly_loss_ha, 2, true)}</p>
-                <p className="text-xs text-slate-600">ha</p>
+                <p className="text-xl font-bold text-slate-800">{fmt(data.largest_monthly_loss_ha, 2, true)}</p>
+                <p className="text-xs text-slate-500">ha</p>
               </div>
-              <div className="rounded-xl border border-slate-800 bg-slate-950 p-4 text-center">
+              <div className="border border-slate-200 bg-slate-50 p-4 text-center">
                 <p className="text-xs text-slate-500 uppercase">Period</p>
-                <p className="text-sm font-bold text-slate-200">{data.period_from} → {data.period_to}</p>
-                <p className="text-xs text-slate-600">{rows.length - usable.length} cloudy month(s) skipped</p>
+                <p className="text-sm font-bold text-slate-800">{data.period_from} → {data.period_to}</p>
+                <p className="text-xs text-slate-500">{rows.length - usable.length} cloudy month(s) skipped</p>
               </div>
             </div>
 

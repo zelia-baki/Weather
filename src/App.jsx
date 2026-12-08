@@ -88,7 +88,6 @@ import CarbonReport from './components/gfw/CarbonReport.jsx';
 
 // ─── Sentinel Hub ─────────────────────────────────────────────────────────────
 import SentinelDashboard from './components/Sentinel/SentinelDashboard.jsx';
-import ImageryDashboard from './components/Sentinel/ImageryDashboard.jsx'
 
 // ─── Districts ────────────────────────────────────────────────────────────────
 import CreateDistrict from './components/District/CreateDistrict.jsx';
@@ -385,8 +384,8 @@ const layoutRoutes = [
   // Sentinel
   { path: '/sentinel/farm/:farmId', component: <SentinelDashboard entityType="farm" />, roles: ROLES.FARM, permission: 'sentinel' },
   { path: '/sentinel/forest/:forestId', component: <SentinelDashboard entityType="forest" />, roles: ROLES.FOREST, permission: 'sentinel' },
-  { path: '/imagery/farm/:farmId', component: <ImageryDashboard entityType="farm" />, roles: ROLES.FARM, permission: 'imagery' },
-  { path: '/imagery/forest/:forestId', component: <ImageryDashboard entityType="forest" />, roles: ROLES.FOREST, permission: 'imagery' },
+  { path: '/imagery/farm/:farmId', component: <SentinelDashboard entityType="farm" variant="imagery" />, roles: ROLES.FARM, permission: 'imagery' },
+  { path: '/imagery/forest/:forestId', component: <SentinelDashboard entityType="forest" variant="imagery" />, roles: ROLES.FOREST, permission: 'imagery' },
 
   // Users
   { path: '/createUsers', component: <CreateUsers />, roles: ROLES.ADMIN, adminOnly: true },

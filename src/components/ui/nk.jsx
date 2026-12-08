@@ -6,18 +6,24 @@ import { Link } from 'react-router-dom';
 const cx = (...c) => c.filter(Boolean).join(' ');
 
 /** En-tête de page : titre, sous-titre, icône et actions à droite. */
+// En-tête compact sur une ligne : rubrique / titre · sous-titre, les actions à droite
+// (avant : trois lignes et une grande marge, qui laissaient un bandeau vide en haut des pages).
 export const PageHeader = ({ icon: Icon, title, subtitle, actions, eyebrow }) => (
-  <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-    <div className="flex items-start gap-3.5">
+  <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+    <div className="flex min-w-0 flex-1 items-center gap-3">
       {Icon && (
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-100">
-          <Icon aria-hidden="true" className="h-5 w-5" />
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-100">
+          <Icon aria-hidden="true" className="h-[18px] w-[18px]" />
         </span>
       )}
-      <div>
-        {eyebrow && <p className="text-xs font-semibold uppercase tracking-[0.14em] text-emerald-700">{eyebrow}</p>}
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-slate-600">{subtitle}</p>}
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+        {eyebrow && (
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-emerald-700">
+            {eyebrow}<span aria-hidden="true" className="ml-2 text-slate-300">/</span>
+          </p>
+        )}
+        <h1 className="text-xl font-bold tracking-tight text-slate-900">{title}</h1>
+        {subtitle && <p className="text-sm text-slate-600"><span aria-hidden="true" className="mr-2 text-slate-300">·</span>{subtitle}</p>}
       </div>
     </div>
     {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}

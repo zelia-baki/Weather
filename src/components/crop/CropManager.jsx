@@ -469,7 +469,7 @@ const CropManager = () => {
   );
 
   return (
-    <div className="light-panel lg:flex lg:h-[calc(100vh-7rem)] lg:flex-col">
+    <div className="light-panel lg:flex lg:h-[calc(100vh-6.25rem)] lg:flex-col">
       <PageHeader icon={Sprout} eyebrow="Farm" title="Crops"
         subtitle={`${formatNumber(crops.length)} crops · click a crop to see and edit its details on the right`}
         actions={<Button icon={Plus} onClick={() => openSection('quick')}>New crop</Button>} />

@@ -90,17 +90,17 @@ export default function CropPredictionPanel({
   if (!isGuest && entityType !== 'farm') return null;
 
   return (
-    <div className="bg-slate-900 rounded-2xl border border-slate-800 overflow-hidden">
-      <div className="px-6 py-5 border-b border-slate-800 flex items-center justify-between flex-wrap gap-3">
+    <div className="bg-white border border-slate-200 overflow-hidden">
+      <div className="px-6 py-5 border-b border-slate-200 flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h3 className="font-bold text-white text-base flex items-center gap-2">
-            <Sprout size={16} className="text-emerald-400" />
+          <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
+            <Sprout size={16} className="text-emerald-600" />
             Crop Type Prediction (Random Forest — 100% NKUSU)
           </h3>
           <p className="text-xs text-slate-500 mt-1">
             Spectral signature (NDVI/EVI/NDMI/...) compared against already-labeled farms.
             {modelStatus?.trained && (
-              <span className="ml-1 text-slate-600">
+              <span className="ml-1 text-slate-500">
                 · model trained on {modelStatus.metrics?.n_samples} farms, {modelStatus.metrics?.n_classes} crops
                 {modelStatus.metrics?.oob_score != null && ` · OOB ${(modelStatus.metrics.oob_score * 100).toFixed(1)}%`}
               </span>
@@ -112,7 +112,7 @@ export default function CropPredictionPanel({
             onClick={handleTrain}
             disabled={training}
             className="flex items-center gap-1.5 bg-emerald-700 hover:bg-emerald-600 disabled:opacity-50
-                       text-white text-sm px-3 py-1.5 rounded-lg transition-colors font-medium"
+                       text-white text-sm px-3 py-1.5  transition-colors font-medium"
           >
             {training ? <Loader2 size={13} className="animate-spin" /> : <Brain size={13} />}
             {training ? 'Training…' : 'Train Model'}
@@ -128,12 +128,12 @@ export default function CropPredictionPanel({
         )}
 
         {error && (
-          <div className="rounded-xl border border-orange-700/40 bg-orange-950/20 p-4 flex items-start gap-2">
-            <AlertTriangle size={15} className="text-orange-400 mt-0.5 shrink-0" />
+          <div className="border border-orange-200 bg-orange-50 p-4 flex items-start gap-2">
+            <AlertTriangle size={15} className="text-orange-700 mt-0.5 shrink-0" />
             <div>
-              <p className="text-orange-400 text-sm">{error}</p>
+              <p className="text-orange-700 text-sm">{error}</p>
               {isAdmin && error.toLowerCase().includes('not trained') && (
-                <button onClick={handleTrain} className="text-xs text-orange-300 underline mt-1">
+                <button onClick={handleTrain} className="text-xs text-orange-700 underline mt-1">
                   Train now
                 </button>
               )}
@@ -143,14 +143,14 @@ export default function CropPredictionPanel({
 
         {prediction && !error && (
           <div className="space-y-4">
-            <div className="flex items-center justify-between rounded-xl border border-emerald-700/30 bg-emerald-950/20 p-5">
+            <div className="flex items-center justify-between border border-emerald-200 bg-emerald-50 p-5">
               <div>
-                <p className="text-xs text-emerald-400 uppercase tracking-wide font-bold">Predicted Crop</p>
-                <p className="text-2xl font-black text-white mt-1">{prediction.predicted_crop || '—'}</p>
+                <p className="text-xs text-emerald-600 uppercase tracking-wide font-bold">Predicted Crop</p>
+                <p className="text-2xl font-black text-slate-900 mt-1">{prediction.predicted_crop || '—'}</p>
               </div>
               <div className="text-right">
                 <p className="text-xs text-slate-500 uppercase tracking-wide">Confidence</p>
-                <p className="text-3xl font-black text-emerald-400">{prediction.confidence}%</p>
+                <p className="text-3xl font-black text-emerald-600">{prediction.confidence}%</p>
               </div>
             </div>
 
@@ -158,14 +158,14 @@ export default function CropPredictionPanel({
               <p className="text-xs text-slate-500 uppercase tracking-wide font-semibold">Top 3 Candidates</p>
               {prediction.top_predictions?.map((p, i) => (
                 <div key={i} className="flex items-center gap-3">
-                  <span className="text-xs text-slate-400 w-24 truncate">{p.crop}</span>
-                  <div className="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden">
+                  <span className="text-xs text-slate-600 w-24 truncate">{p.crop}</span>
+                  <div className="flex-1 h-2 bg-slate-100 overflow-hidden">
                     <div
-                      className="h-full bg-emerald-500 rounded-full transition-all"
+                      className="h-full bg-emerald-500 transition-all"
                       style={{ width: `${p.confidence}%` }}
                     />
                   </div>
-                  <span className="text-xs font-mono text-slate-400 w-12 text-right">{p.confidence}%</span>
+                  <span className="text-xs font-mono text-slate-600 w-12 text-right">{p.confidence}%</span>
                 </div>
               ))}
             </div>
@@ -173,14 +173,14 @@ export default function CropPredictionPanel({
             {/* ── Human confirmation → training bank — account users only:
                 guests have no permanent farm_id to attach a confirmation to. ── */}
             {!isGuest && (confirmed ? (
-              <div className="rounded-xl border border-emerald-700/40 bg-emerald-950/30 p-3 flex items-center gap-2">
-                <CheckCircle2 size={15} className="text-emerald-400 shrink-0" />
-                <p className="text-xs text-emerald-300">
+              <div className="border border-emerald-200 bg-emerald-50 p-3 flex items-center gap-2">
+                <CheckCircle2 size={15} className="text-emerald-600 shrink-0" />
+                <p className="text-xs text-emerald-800">
                   Confirmed — this farm will be used in the next model training run.
                 </p>
               </div>
             ) : (
-              <div className="rounded-xl border border-slate-800 bg-slate-950/40 p-4 space-y-3">
+              <div className="border border-slate-200 bg-slate-50 p-4 space-y-3">
                 <p className="text-xs text-slate-500">
                   Is this crop correct? Confirming it adds this farm to the data bank
                   used to train the model.
@@ -190,14 +190,14 @@ export default function CropPredictionPanel({
                     onClick={() => submitConfirmation(prediction.predicted_crop_id)}
                     disabled={confirming || !prediction.predicted_crop_id}
                     className="flex items-center gap-1.5 bg-emerald-700 hover:bg-emerald-600 disabled:opacity-50
-                               text-white text-xs px-3 py-1.5 rounded-lg transition-colors font-medium"
+                               text-white text-xs px-3 py-1.5  transition-colors font-medium"
                   >
                     {confirming ? <Loader2 size={12} className="animate-spin" /> : <CheckCircle2 size={12} />}
                     Confirm "{prediction.predicted_crop}"
                   </button>
                   <button
                     onClick={() => setShowCorrection((v) => !v)}
-                    className="flex items-center gap-1.5 text-slate-400 hover:text-white text-xs transition-colors"
+                    className="flex items-center gap-1.5 text-slate-600 hover:text-slate-900 text-xs transition-colors"
                   >
                     <Pencil size={11} /> This isn't the right crop
                   </button>
@@ -208,7 +208,7 @@ export default function CropPredictionPanel({
                     <select
                       value={correctedCropId}
                       onChange={(e) => setCorrectedCropId(e.target.value)}
-                      className="bg-slate-900 border border-slate-700 text-white text-xs rounded-lg px-2.5 py-1.5"
+                      className="bg-white border border-slate-200 text-slate-900 text-xs px-2.5 py-1.5"
                     >
                       <option value="">Choose the actual crop…</option>
                       {crops.map((c) => (
@@ -218,8 +218,8 @@ export default function CropPredictionPanel({
                     <button
                       onClick={() => submitConfirmation(correctedCropId)}
                       disabled={confirming || !correctedCropId}
-                      className="flex items-center gap-1.5 bg-slate-700 hover:bg-slate-600 disabled:opacity-50
-                                 text-white text-xs px-3 py-1.5 rounded-lg transition-colors font-medium"
+                      className="flex items-center gap-1.5 bg-slate-200 hover:bg-slate-200 disabled:opacity-50
+                                 text-slate-900 text-xs px-3 py-1.5  transition-colors font-medium"
                     >
                       {confirming ? <Loader2 size={12} className="animate-spin" /> : <CheckCircle2 size={12} />}
                       Confirm this crop
@@ -231,7 +231,7 @@ export default function CropPredictionPanel({
 
             <button
               onClick={fetchPrediction}
-              className="flex items-center gap-1.5 text-slate-500 hover:text-white text-xs transition-colors"
+              className="flex items-center gap-1.5 text-slate-500 hover:text-slate-900 text-xs transition-colors"
             >
               <RefreshCw size={11} /> Recalculate
             </button>

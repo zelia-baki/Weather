@@ -29,9 +29,13 @@ async function fetchMonthlyRainfall(lat, lon, dateFrom, dateTo) {
 export default function SeasonalNdviRainfallPanel({
   entityId, entityType = "farm",
   isGuest = false, geojson = null, phone = null,
+  activeIndex = null, onIndexChange = null,
 }) {
   const [months, setMonths] = useState(12);
-  const [indexKey, setIndexKey] = useState("ndvi");
+  // Piloté par l'indice actif du tableau de bord quand il est fourni
+  const [localKey, setLocalKey] = useState("ndvi");
+  const indexKey = activeIndex || localKey;
+  const setIndexKey = onIndexChange || setLocalKey;
   const [chartRows, setChartRows] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -89,34 +93,35 @@ export default function SeasonalNdviRainfallPanel({
   const meta = META[indexKey];
 
   return (
-    <div className="bg-slate-900 rounded-2xl border border-slate-800 overflow-hidden">
-      <div className="px-6 py-5 border-b border-slate-800 flex items-center justify-between flex-wrap gap-3">
-        <div>
-          <h3 className="font-bold text-white text-base flex items-center gap-2">
-            <CloudRain size={16} className="text-sky-400" />
+    <div className="bg-white border border-slate-200 overflow-hidden">
+      <div className="px-4 sm:px-6 py-5 border-b border-slate-200 flex items-center justify-between flex-wrap gap-3">
+        <div className="min-w-0">
+          <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
+            <CloudRain size={16} className="text-sky-600" />
             Seasonal {meta?.label || indexKey.toUpperCase()} vs Rainfall
           </h3>
           <p className="text-xs text-slate-500 mt-1">
             Monthly {meta?.label || indexKey.toUpperCase()} (Sentinel-2) overlaid with monthly rainfall (Open-Meteo).
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <select
+            aria-label="Index"
             value={indexKey}
             onChange={e => setIndexKey(e.target.value)}
-            className="rounded-lg border border-slate-700 bg-slate-800 text-slate-200 text-xs px-2 py-1.5 focus:outline-none"
+            className="border border-slate-200 bg-slate-100 text-slate-800 text-xs px-2 py-1.5 focus:outline-none"
           >
             {Object.keys(META).map(idx => (
               <option key={idx} value={idx}>{META[idx].label}</option>
             ))}
           </select>
-          <div className="flex rounded-lg border border-slate-700 overflow-hidden">
+          <div className="flex border border-slate-200 overflow-hidden">
             {[6, 12, 24].map(m => (
               <button
                 key={m}
                 onClick={() => setMonths(m)}
                 className={`px-3 py-1.5 text-xs font-medium transition-colors
-                  ${months === m ? "bg-emerald-700 text-white" : "bg-transparent text-slate-400 hover:text-white"}`}
+                  ${months === m ? "bg-emerald-700 text-white" : "bg-transparent text-slate-600 hover:text-slate-900"}`}
               >
                 {m}m
               </button>
@@ -125,29 +130,29 @@ export default function SeasonalNdviRainfallPanel({
           <button
             onClick={() => load(months)}
             disabled={loading}
-            className="flex items-center gap-1.5 border border-slate-700 text-slate-400 hover:text-white
-                       text-sm px-3 py-1.5 rounded-lg transition-colors disabled:opacity-50"
+            className="flex items-center gap-1.5 border border-slate-200 text-slate-600 hover:text-slate-900
+                       text-sm px-3 py-1.5  transition-colors disabled:opacity-50"
           >
             {loading ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />}
           </button>
         </div>
       </div>
 
-      <div className="p-6">
+      <div className="p-3 sm:p-6">
         {loading && !chartRows && (
           <div className="h-96 flex items-center justify-center gap-2 text-slate-500 text-sm">
             <Loader2 size={16} className="animate-spin" /> Loading seasonal data…
           </div>
         )}
         {error && (
-          <div className="rounded-xl border border-orange-700/40 bg-orange-950/20 p-4">
-            <p className="text-orange-400 text-sm">{error}</p>
+          <div className="border border-orange-200 bg-orange-50 p-4">
+            <p className="text-orange-700 text-sm">{error}</p>
           </div>
         )}
         {chartRows && !error && (
-          <ResponsiveContainer width="100%" height={420}>
+          <ResponsiveContainer width="100%" height={360}>
             <ComposedChart data={chartRows} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
               <XAxis dataKey="label" tick={{ fill: "#64748b", fontSize: 11 }} />
               <YAxis
                 yAxisId="left"
@@ -162,23 +167,22 @@ export default function SeasonalNdviRainfallPanel({
                 label={{ value: "Rainfall (mm)", angle: 90, position: "insideRight", style: { fill: "#38bdf8", fontSize: 11 } }}
               />
               <Tooltip
-                contentStyle={{ background: "#0f172a", border: "1px solid #334155", borderRadius: 8 }}
-                labelStyle={{ color: "#94a3b8" }}
+                contentStyle={{ background: "#ffffff", border: "1px solid #e2e8f0", }}
+                labelStyle={{ color: "#475569" }}
                 formatter={(value, name) => {
                   if (value == null) return ["—", name];
                   if (name === "Rainfall (mm)") return [`${value} mm`, name];
                   return [value.toFixed(4), name];
                 }}
               />
-              <Legend wrapperStyle={{ fontSize: 12, color: "#94a3b8" }} />
+              <Legend wrapperStyle={{ fontSize: 12, color: "#475569" }} />
               <Bar
                 yAxisId="right"
                 dataKey="rainfall"
                 name="Rainfall (mm)"
                 fill="#38bdf8"
                 fillOpacity={0.55}
-                radius={[6, 6, 0, 0]}
-              />
+                />
               <Line
                 yAxisId="left"
                 type="monotone"

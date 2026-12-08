@@ -10,7 +10,6 @@ import MapboxExample from '../mapbox/Mapbox.jsx';
 import FarmReport from '../gfw/FarmReport.jsx';
 import CarbonReport from '../gfw/CarbonReport.jsx';
 import SentinelDashboard from '../Sentinel/SentinelDashboard.jsx';
-import ImageryDashboard from '../Sentinel/ImageryDashboard.jsx';
 import Swal from 'sweetalert2';
 import Papa from 'papaparse';
 import * as turf from '@turf/turf';
@@ -142,6 +141,14 @@ const FarmManager = () => {
   const selectFarm = (farm) => { setDetailPanel('open'); setSelectedFarm(farm); setQuery({ farm: farm.id, tab: farmTab }); };
   // Ouvre la ferme sur un onglet précis (ex. « Data » depuis le menu d'une ligne)
   const openFarmTab = (farm, tab) => { setDetailPanel('open'); setSelectedFarm(farm); setQuery({ farm: farm.id, tab }); };
+  const showMobileDetail = Boolean(selectedFarm) && !FARM_TOOLS[midView];
+  // Petits écrans : l'outil est sous le panneau de gauche, on l'amène à l'écran
+  const toolOpen = Boolean(selectedFarm) && Boolean(FARM_TOOLS[midView]);
+  useEffect(() => {
+    if (toolOpen && window.innerWidth < 1024) {
+      document.querySelector('section[aria-label="Farms"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [toolOpen, midView]);
   const closeDetail = () => (window.innerWidth >= 1280 ? setDetailPanel('rail') : setQuery({ farm: null, tab: null }));
   const [loading, setLoading] = useState(true);
   const fileInputRef = useRef(null);
@@ -533,7 +540,7 @@ const FarmManager = () => {
   );
 
   return (
-    <div className="light-panel lg:flex lg:h-[calc(100vh-7rem)] lg:flex-col">
+    <div className="light-panel lg:flex lg:h-[calc(100vh-6.25rem)] lg:flex-col">
       <PageHeader icon={Sprout} eyebrow="Farm" title="Farms"
         subtitle={`${formatNumber(totalFarms)} ${search || activeFilters ? 'matching farms' : 'farms registered'} · click a farm to see its details on the right`}
         actions={<Button icon={Plus} onClick={openDrawer}>Create farm</Button>} />
@@ -671,18 +678,20 @@ const FarmManager = () => {
               <div>
                 <div className="mb-3 flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white px-3 py-2 shadow-sm">
                   <button type="button" onClick={() => setMidView('farms')}
-                    className="inline-flex min-h-[36px] items-center gap-1 rounded-lg px-2 text-sm font-semibold text-emerald-800 hover:bg-emerald-50">← All farms</button>
+                    className="inline-flex min-h-[36px] items-center gap-1 rounded-lg px-2 text-sm font-semibold text-emerald-800 hover:bg-emerald-50">
+                    ← <span className="lg:hidden">Farm details</span><span className="hidden lg:inline">All farms</span>
+                  </button>
                   <span aria-hidden="true" className="text-slate-300">/</span>
                   <span className="truncate text-sm font-semibold text-slate-900">{selectedFarm.name}</span>
                   <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">{FARM_TOOLS[midView]}</span>
                 </div>
-                <div key={`${midView}-${selectedFarm.id}`} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <div key={`${midView}-${selectedFarm.id}`} className="overflow-clip rounded-2xl border border-slate-200 bg-white shadow-sm">
                   {midView === 'farm-map' && <MapView ownerId={selectedFarm.id} ownerType="farmer" geolocation={selectedFarm.geolocation} height="calc(100vh - 14rem)" />}
                   {midView === 'farm-draw' && <MapboxExample ownerId={selectedFarm.id} ownerType="farmer" geolocation={selectedFarm.geolocation} height="calc(100vh - 14rem)" />}
                   {midView === 'farm-eudr' && <FarmReport farmId={selectedFarm.id} />}
                   {midView === 'farm-carbon' && <CarbonReport farmId={selectedFarm.id} />}
-                  {midView === 'farm-sentinel' && <SentinelDashboard entityType="farm" entityId={selectedFarm.id} />}
-                  {midView === 'farm-imagery' && <ImageryDashboard entityType="farm" entityId={selectedFarm.id} />}
+                  {midView === 'farm-sentinel' && <SentinelDashboard entityType="farm" entityId={selectedFarm.id} stickyTop="top-16 lg:top-0" />}
+                  {midView === 'farm-imagery' && <SentinelDashboard variant="imagery" entityType="farm" entityId={selectedFarm.id} stickyTop="top-16 lg:top-0" />}
                 </div>
               </div>
             ) : (
@@ -879,9 +888,11 @@ const FarmManager = () => {
         )}
       </div>
 
-      {/* ── Petits écrans : le détail s'ouvre par-dessus ── */}
-      {selectedFarm && <div className="fixed inset-0 z-40 bg-slate-900/30 lg:hidden" onClick={() => setQuery({ farm: null, tab: null })}/>}
-      {selectedFarm && (
+      {/* ── Petits écrans : le détail s'ouvre par-dessus ──
+          Pas quand un outil de la ferme (carte, rapports, satellite…) est ouvert au milieu :
+          sinon le panneau le recouvre ; « ← Farm details » le rouvre. */}
+      {showMobileDetail && <div className="fixed inset-0 z-40 bg-slate-900/30 lg:hidden" onClick={() => setQuery({ farm: null, tab: null })}/>}
+      {showMobileDetail && (
         <div role="dialog" aria-modal="true" aria-label={`${selectedFarm.name} details`}
           className="fixed right-0 top-0 z-50 flex h-full w-full max-w-2xl flex-col bg-white shadow-2xl light-panel nk-font lg:hidden">
           {detail}
