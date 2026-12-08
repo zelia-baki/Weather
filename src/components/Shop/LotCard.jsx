@@ -136,7 +136,7 @@ const LotCard = ({ lot, crop, showBadge = false, unitPrice, index = 0, reveal: a
         <div style={{ position: 'absolute', top: 12, left: 12, right: IS_TUME ? (fresh ? 108 : 56) : 12, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           {showBadge && crop && image && <Pill>{crop}</Pill>}
           {isLot && !isOut && <Pill tone="brown">Single lot</Pill>}
-          {lot.is_deforestation_free && <Pill tone="green">✓ Deforestation-free</Pill>}
+          {/* No "Deforestation-free" pill on the card (boss, 2026-12-08): it stays on the lot page. */}
         </div>
 
         {(isOut || isLow) && (
