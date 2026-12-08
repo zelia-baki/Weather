@@ -128,14 +128,15 @@ const AuctionCard = ({ a, now }) => {
 const HowItWorks = () => (
   <div className="auction-steps" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 16, marginBottom: 48 }}>
     {[
-      ['01', 'Register', 'Create an account and request access to the sale.'],
-      ['02', 'Get approved', 'Some sales ask for a refundable deposit before you bid.'],
+      ['01', 'Get verified once', 'Create your buyer profile: company or individual. We check it once.', '/buyers'],
+      ['02', 'Register in one click', 'Verified buyers join any sale instantly. Some sales ask for a refundable deposit.'],
       ['03', 'Bid live', 'Prices move in real time. Highest bid at the close wins the lot.'],
-    ].map(([n, t, d]) => (
+    ].map(([n, t, d, to]) => (
       <div key={n} style={{ padding: '22px 22px 24px', borderRadius: 14, background: GREEN_TINT }}>
         <div style={{ ...mono, fontSize: 11, color: GREEN, marginBottom: 12 }}>{n}</div>
         <div style={{ ...serif, fontSize: 23, color: INK, lineHeight: 1.1, marginBottom: 6 }}>{t}</div>
         <div style={{ ...sans, fontSize: 13.5, color: MUTED, lineHeight: 1.6 }}>{d}</div>
+        {to && <Link to={to} style={{ ...sans, display: 'inline-block', marginTop: 10, fontSize: 13, fontWeight: 600, color: GREEN }}>Become a verified buyer →</Link>}
       </div>
     ))}
   </div>

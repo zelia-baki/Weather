@@ -484,9 +484,9 @@ function App() {
           {/* Legal pages, linked from the storefront footer */}
           <Route path="/privacy" element={<LegalPage doc="privacy" />} />
           <Route path="/terms" element={<LegalPage doc="terms" />} />
-          {/* Exchange membership: overview and application (filled in by the applicant) */}
-          {BRAND.key === '2tume' && <Route path="/membership" element={<MembershipPage />} />}
-          {BRAND.key === '2tume' && <Route path="/membership/apply" element={<MembershipApply />} />}
+          {/* Buyers: one verified profile for every auction (overview and application) */}
+          <Route path="/buyers" element={<MembershipPage />} />
+          <Route path="/buyers/apply" element={<MembershipApply />} />
         </Route>
 
         {/* ── Boutique et enchères : même coquille ── */}
