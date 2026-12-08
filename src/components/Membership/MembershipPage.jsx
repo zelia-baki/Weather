@@ -1,57 +1,41 @@
-// ── MEMBERSHIP (public) ───────────────────────────────────────────────────────
+// ── NKUSU BUYERS (public) ─────────────────────────────────────────────────────
 // src/components/Membership/MembershipPage.jsx
 //
-//   /membership         categories, benefits, required documents, directory
-//   /membership/apply   the application, filled in by the applicant themselves
+//   /buyers         what a verified buyer profile is, buyer types, documents
+//   /buyers/apply   the application, filled in by the buyer themselves
 //
-// Applicants create their account here if they have none (buyer account), save
-// their application as a draft, upload their documents and submit. An admin
-// reviews it in Exchange → Members. Categories and documents come from
-// /api/membership/categories, so changing them in the backend is enough.
+// A buyer applies ONCE (profile + ID, plus the company registration for a
+// business), an admin verifies it in Exchange → Members, then the buyer
+// registers for any auction in one click (AuctionAccessPanel). Individuals are
+// welcome. Buyer types and documents come from /api/membership/categories, so
+// changing them in the backend is enough. No public directory of buyers.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  Building2, User as UserIcon, FileText, Upload, Trash2, Check, CheckCircle2, Clock, XCircle, ShieldCheck,
-  ArrowRight, ArrowLeft, Loader2, Users, Globe, Warehouse, BadgeCheck, AlertTriangle, Lock,
+  Building2, User as UserIcon, FileText, Upload, Trash2, Check, CheckCircle2, Clock, XCircle,
+  ArrowRight, ArrowLeft, Loader2, Users, Globe, AlertTriangle, Lock, Coffee, Store,
 } from 'lucide-react';
 import axiosInstance from '../../axiosInstance';
 import PageHeader from '../Shop/PageHeader';
-import { BRAND } from '../../brand';
 import {
   BG, WHITE, INK, MUTED, FAINT, BORDER, GREEN as ACCENT, GREEN_HOVER as ACCENT_HOVER, FOREST as NAVY,
   sans, serif, mono, EASE,
 } from '../Shop/storefront';
-import { Tilt } from '../Shop/live';
 
-// What each category gets. Kept to what the platform really does today.
+// What a verified buyer gets, per buyer type. Kept to what Nkusu really does today.
+const COMMON = [
+  'Register for any auction in one click, without filling in the form again',
+  'Your profile is checked once by our team, then trusted for every sale',
+];
 const BENEFITS = {
-  trader: [
-    'Bid in every auction with one verified profile, without redoing the KYC',
-    'Buy graded lots backed by warehouse receipts',
-    'A member number and a listing in the public directory',
-  ],
-  cooperative: [
-    'Deposit your members’ harvest in certified warehouses',
-    'Sell at a fixed price in the shop or at auction',
-    'Receipts and grades that any buyer can verify',
-  ],
-  warehouse_operator: [
-    'Be listed as an accredited operator in the directory',
-    'Issue warehouse receipts on the exchange once your warehouse is certified',
-    'Your capacity and the commodities you store, visible to depositors',
-  ],
-  service_provider: [
-    'A verified listing that cooperatives and buyers can trust',
-    'Connect with depositors and buyers on the exchange',
-    'A member number to show on your documents',
-  ],
-  financier: [
-    'Verify any receipt offered to you as collateral',
-    'A verified listing for depositors looking for financing',
-    'A member number to show on your documents',
-  ],
+  individual: [...COMMON, 'Bid in your own name on rare micro-lots, no company needed'],
+  roaster: [...COMMON, 'Lots traced to the plot, with the EUDR file your importer asks for'],
+  importer: [...COMMON, 'Due diligence statements and plot maps ready for your compliance file'],
+  cafe: [...COMMON, 'Coffees with a story your customers can read, farm by farm'],
+  retailer: [...COMMON, 'Traceable lots to sell under your own shelf label'],
+  trader: [...COMMON, 'Fixed-price lots in the shop and rare lots at auction'],
 };
-const CAT_ICONS = { trader: Users, cooperative: Users, warehouse_operator: Warehouse, service_provider: Globe, financier: ShieldCheck };
+const CAT_ICONS = { individual: UserIcon, roaster: Coffee, importer: Globe, cafe: Coffee, retailer: Store, trader: Users };
 
 const hasToken = () => !!localStorage.getItem('token');
 const fmtDate = (iso) => (iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '');
@@ -68,33 +52,29 @@ const Btn = ({ children, onClick, to, variant = 'solid', disabled, type = 'butto
 //  /membership
 // ═══════════════════════════════════════════════════════════════════════════
 const STEPS = [
-  ['Create an account', 'A free buyer account on the exchange.'],
-  ['Apply', 'Choose your category, fill in your details and upload your documents.'],
-  ['Review', 'Our team checks your documents and verifies your profile.'],
-  ['Trade as a member', 'Get your member number and access what your category allows.'],
+  ['Create an account', 'A free Nkusu account, in one minute.'],
+  ['Tell us who you are', 'Your buyer type, your details and an ID (plus your company registration for a business).'],
+  ['We verify', 'Our team checks your documents, usually within two working days.'],
+  ['Bid in one click', 'Register for any auction with your verified profile.'],
 ];
 
 export const MembershipPage = () => {
   const [cats, setCats] = useState([]);
   const [active, setActive] = useState(null);
-  const [members, setMembers] = useState([]);
-  const [dirFilter, setDirFilter] = useState('');
 
   useEffect(() => {
     axiosInstance.get('/api/membership/categories').then(r => {
       setCats(r.data.categories || []);
       setActive(a => a || r.data.categories?.[0]?.key || null);
     }).catch(() => {});
-    axiosInstance.get('/api/membership/directory').then(r => setMembers(Array.isArray(r.data) ? r.data : [])).catch(() => {});
   }, []);
 
   const cat = cats.find(c => c.key === active);
-  const shown = dirFilter ? members.filter(m => m.category === dirFilter) : members;
 
   return (
     <div style={{ background: BG }}>
-      <PageHeader eyebrow="Membership" title="Join the" accent="exchange."
-        lede={`${BRAND.name} membership gives traders, cooperatives, warehouses and financiers one verified profile on the exchange.`} />
+      <PageHeader eyebrow="Buyers" title="One profile," accent="every auction."
+        lede="Roasters, importers, cafés, retailers and coffee lovers: get verified once, then bid on any Nkusu auction in one click." />
 
       <div className="mb-wrap">
         {/* How it works */}
@@ -110,7 +90,7 @@ export const MembershipPage = () => {
 
         {/* Categories */}
         <section style={{ marginTop: 64 }}>
-          <div style={{ ...mono, fontSize: 11, letterSpacing: 2.4, textTransform: 'uppercase', color: ACCENT, marginBottom: 12 }}>Membership categories</div>
+          <div style={{ ...mono, fontSize: 11, letterSpacing: 2.4, textTransform: 'uppercase', color: ACCENT, marginBottom: 12 }}>Buyer types</div>
           <h2 style={{ ...serif, fontSize: 'clamp(28px, 3.4vw, 42px)', fontWeight: 600, letterSpacing: '-0.025em', color: INK, margin: '0 0 26px' }}>
             Which one are you?
           </h2>
@@ -136,7 +116,7 @@ export const MembershipPage = () => {
                   {(BENEFITS[cat.key] || []).map(b => <li key={b}><Check size={16} color={ACCENT} /> {b}</li>)}
                 </ul>
                 <div style={{ marginTop: 26, display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                  <Btn to={`/membership/apply?category=${cat.key}`}>Apply as {cat.label}</Btn>
+                  <Btn to={`/buyers/apply?category=${cat.key}`}>Apply as {cat.label.toLowerCase()}</Btn>
                 </div>
               </div>
               <div className="mb-req">
@@ -162,64 +142,10 @@ export const MembershipPage = () => {
           )}
         </section>
 
-        {/* Directory */}
-        <section style={{ marginTop: 80 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 20, flexWrap: 'wrap', marginBottom: 22 }}>
-            <div>
-              <div style={{ ...mono, fontSize: 11, letterSpacing: 2.4, textTransform: 'uppercase', color: ACCENT, marginBottom: 12 }}>Member directory</div>
-              <h2 style={{ ...serif, fontSize: 'clamp(28px, 3.4vw, 42px)', fontWeight: 600, letterSpacing: '-0.025em', color: INK, margin: 0 }}>
-                Approved members
-              </h2>
-            </div>
-            <select value={dirFilter} onChange={e => setDirFilter(e.target.value)} className="mb-select">
-              <option value="">All categories</option>
-              {cats.map(c => <option key={c.key} value={c.key}>{c.label}</option>)}
-            </select>
-          </div>
-          {shown.length === 0 ? (
-            <div className="mb-empty">
-              <Users size={30} color={FAINT} style={{ display: 'block', margin: '0 auto' }} />
-              <p style={{ ...sans, fontSize: 14.5, color: MUTED, margin: '10px 0 0' }}>
-                {members.length === 0 ? 'The first members are being reviewed. Approved members will appear here.' : 'No member in this category yet.'}
-              </p>
-            </div>
-          ) : (
-            <div className="mb-dir">
-              {shown.map(m => (
-                <Tilt key={m.member_number} max={3}>
-                  <div className="mb-member">
-                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'flex-start' }}>
-                      <div style={{ ...sans, fontWeight: 600, fontSize: 15.5, color: INK }}>{m.name}</div>
-                      {m.is_verified && <span title="Verified profile"><BadgeCheck size={18} color="#1e5a8a" /></span>}
-                    </div>
-                    <div style={{ ...sans, fontSize: 12.5, color: MUTED, marginTop: 4 }}>{m.category_label}{m.country ? ` · ${m.country}` : ''}</div>
-                    {m.warehouse && (
-                      <div className="mb-wh">
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, ...sans, fontSize: 13, fontWeight: 600, color: INK }}>
-                          <Warehouse size={14} color={ACCENT} /> {m.warehouse.name}
-                          {m.warehouse.is_certified && <span className="mb-cert"><ShieldCheck size={11} /> Certified</span>}
-                        </div>
-                        <div style={{ ...sans, fontSize: 12.5, color: MUTED, marginTop: 4 }}>
-                          {[m.warehouse.location, m.warehouse.district, m.warehouse.country].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(', ')}
-                          {m.warehouse.capacity_tonnes ? ` · ${Number(m.warehouse.capacity_tonnes).toLocaleString('en-US')} t capacity` : ''}
-                        </div>
-                        {m.warehouse.code && <div style={{ ...mono, fontSize: 10.5, color: FAINT, marginTop: 4 }}>{m.warehouse.code}</div>}
-                      </div>
-                    )}
-                    {m.commodities?.length > 0 && (
-                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 12 }}>
-                        {m.commodities.slice(0, 4).map(c => <span key={c} className="mb-chip">{c}</span>)}
-                      </div>
-                    )}
-                    <div style={{ ...mono, fontSize: 10.5, letterSpacing: 1, color: FAINT, marginTop: 14 }}>
-                      {m.member_number}{m.member_since ? ` · since ${new Date(m.member_since).getFullYear()}` : ''}
-                    </div>
-                  </div>
-                </Tilt>
-              ))}
-            </div>
-          )}
-        </section>
+        <div style={{ marginTop: 56, display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+          <Btn to="/buyers/apply">Become a verified buyer</Btn>
+          <Btn to="/auctions" variant="ghost">See the auctions</Btn>
+        </div>
       </div>
       <style>{MB_CSS}</style>
     </div>
@@ -229,7 +155,7 @@ export const MembershipPage = () => {
 // ═══════════════════════════════════════════════════════════════════════════
 //  /membership/apply
 // ═══════════════════════════════════════════════════════════════════════════
-const FORM_STEPS = ['Category', 'Organisation', 'Representative', 'Documents', 'Review'];
+const FORM_STEPS = ['Buyer type', 'Profile', 'Contact', 'Documents', 'Review'];
 
 const Field = ({ label, required, hint, children, wide }) => (
   <label className={`mb-field${wide ? ' mb-wide' : ''}`}>
@@ -287,9 +213,9 @@ const AuthGate = ({ onAuthed, next }) => {
 const StatusView = ({ m }) => {
   const look = {
     submitted: { Icon: Clock, color: '#b45309', title: 'Application under review', text: `Submitted on ${fmtDate(m.submitted_at)}. Our team is checking your documents; you will see the decision here.` },
-    approved: { Icon: CheckCircle2, color: '#1e5a8a', title: 'You are a member', text: m.valid_until ? `Valid until ${fmtDate(m.valid_until)}.` : 'Your membership has no expiry date.' },
-    expired: { Icon: AlertTriangle, color: '#b45309', title: 'Membership expired', text: `Your membership expired on ${fmtDate(m.valid_until)}. Contact us to renew it.` },
-    suspended: { Icon: XCircle, color: '#b42318', title: 'Membership suspended', text: m.admin_note || 'Please contact us.' },
+    approved: { Icon: CheckCircle2, color: ACCENT, title: 'You are a verified buyer', text: (m.valid_until ? `Valid until ${fmtDate(m.valid_until)}. ` : '') + 'On any auction page, register in one click with your profile.' },
+    expired: { Icon: AlertTriangle, color: '#b45309', title: 'Buyer profile expired', text: `Your profile expired on ${fmtDate(m.valid_until)}. Contact us to renew it.` },
+    suspended: { Icon: XCircle, color: '#b42318', title: 'Buyer profile suspended', text: m.admin_note || 'Please contact us.' },
   }[m.status] || { Icon: Clock, color: MUTED, title: m.status, text: '' };
   const { Icon } = look;
   return (
@@ -298,15 +224,15 @@ const StatusView = ({ m }) => {
       <h2 style={{ ...serif, fontSize: 30, fontWeight: 600, letterSpacing: '-0.02em', color: INK, margin: '14px 0 8px' }}>{look.title}</h2>
       <p style={{ ...sans, fontSize: 15, color: MUTED, margin: 0, lineHeight: 1.6 }}>{look.text}</p>
       <div className="mb-summary" style={{ marginTop: 24 }}>
-        <div><span>Category</span>{m.category_label}</div>
+        <div><span>Buyer type</span>{m.category_label}</div>
         <div><span>Name</span>{m.company_name || m.legal_name || m.contact_name}</div>
-        {m.member_number && <div><span>Member number</span><b style={{ ...mono }}>{m.member_number}</b></div>}
+        {m.member_number && <div><span>Buyer number</span><b style={{ ...mono }}>{m.member_number}</b></div>}
         <div><span>Verification</span>{m.is_verified ? 'Verified' : 'In progress'}</div>
       </div>
       {m.status === 'approved' && (
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 24 }}>
           <Btn to="/auctions">See the auctions</Btn>
-          <Btn to="/shop" variant="ghost">Browse lots</Btn>
+          <Btn to="/shop" variant="ghost">Browse the shop</Btn>
         </div>
       )}
       <p style={{ ...sans, fontSize: 13, color: FAINT, marginTop: 22 }}>
@@ -329,7 +255,7 @@ export const MembershipApply = () => {
   const [error, setError] = useState('');
   const [missing, setMissing] = useState(null);
   const topRef = useRef(null);
-  const next = `/membership/apply${params.get('category') ? `?category=${params.get('category')}` : ''}`;
+  const next = `/buyers/apply${params.get('category') ? `?category=${params.get('category')}` : ''}`;
 
   const fromMembership = (x) => ({
     ...x, commodities: (x.commodities || []).join(', '),
@@ -408,8 +334,8 @@ export const MembershipApply = () => {
 
   // ── Render ──
   const header = (
-    <PageHeader eyebrow="Membership" title="Membership" accent="application."
-      lede="Fill it in at your own pace: every step is saved, you can come back later." />
+    <PageHeader eyebrow="Buyers" title="Your buyer" accent="profile."
+      lede="Fill it in at your own pace: every step is saved and you can come back later." />
   );
 
   if (!authed) {
@@ -447,7 +373,7 @@ export const MembershipApply = () => {
           {/* 1. Category */}
           {step === 0 && (
             <>
-              <h2 className="mb-h2">Which membership are you applying for?</h2>
+              <h2 className="mb-h2">What kind of buyer are you?</h2>
               <div className="mb-cats">
                 {cats.map(c => (
                   <button key={c.key} type="button" onClick={() => setForm(f => ({ ...f, category: c.key, entity_type: c.entity_types.includes(f.entity_type) ? f.entity_type : c.entity_types[0] }))}
@@ -484,10 +410,10 @@ export const MembershipApply = () => {
                   <Field label="Registration number" required><input className="mb-input" value={form.registration_number || ''} onChange={set('registration_number')} /></Field>
                   <Field label="Tax ID (TIN)"><input className="mb-input" value={form.tax_id || ''} onChange={set('tax_id')} /></Field>
                 </>}
-                <Field label="Country" required><input className="mb-input" value={form.country_of_incorporation || ''} onChange={set('country_of_incorporation')} placeholder="Uganda" /></Field>
+                <Field label="Country" required><input className="mb-input" value={form.country_of_incorporation || ''} onChange={set('country_of_incorporation')} /></Field>
                 <Field label="Website"><input className="mb-input" value={form.website || ''} onChange={set('website')} placeholder="https://" /></Field>
                 <Field label="Address" wide><input className="mb-input" value={form.business_address || ''} onChange={set('business_address')} /></Field>
-                <Field label="Commodities you work with" hint="Separated by commas, e.g. Maize, Soybean, Coffee" wide>
+                <Field label="What you buy" hint="Separated by commas, e.g. Green coffee, Cocoa, Specialty micro-lots" wide>
                   <input className="mb-input" value={form.commodities || ''} onChange={set('commodities')} />
                 </Field>
                 <Field label="Years in business"><input className="mb-input" type="number" min="0" value={form.years_in_business} onChange={set('years_in_business')} /></Field>
@@ -501,16 +427,12 @@ export const MembershipApply = () => {
           {step === 2 && (
             <>
               <h2 className="mb-h2">{isCompany ? 'Authorised representative' : 'Your contact details'}</h2>
-              <p className="mb-sub">{isCompany ? 'The person who can commit your organisation on the exchange.' : 'How our team can reach you.'}</p>
+              <p className="mb-sub">{isCompany ? 'The person who can commit your business at an auction.' : 'How our team can reach you.'}</p>
               <div className="mb-grid">
                 <Field label="Full name" required><input className="mb-input" value={form.contact_name || ''} onChange={set('contact_name')} /></Field>
                 {isCompany && <Field label="Position"><input className="mb-input" value={form.contact_role || ''} onChange={set('contact_role')} placeholder="Director, manager…" /></Field>}
                 <Field label="Phone" required><input className="mb-input" value={form.contact_phone || ''} onChange={set('contact_phone')} placeholder="+256…" /></Field>
                 <Field label="Email" required><input className="mb-input" type="email" value={form.contact_email || ''} onChange={set('contact_email')} /></Field>
-                <label className="mb-check mb-wide">
-                  <input type="checkbox" checked={!!form.show_in_directory} onChange={set('show_in_directory')} />
-                  <span>List my organisation in the public member directory once approved (name, category, country and commodities only).</span>
-                </label>
               </div>
             </>
           )}
@@ -554,7 +476,7 @@ export const MembershipApply = () => {
             <>
               <h2 className="mb-h2">Review and submit</h2>
               <div className="mb-summary">
-                <div><span>Category</span>{m.category_label} ({m.entity_type === 'company' ? 'company' : 'individual'})</div>
+                <div><span>Buyer type</span>{m.category_label} ({m.entity_type === 'company' ? 'company' : 'individual'})</div>
                 <div><span>Name</span>{m.company_name || m.legal_name || m.contact_name || 'n/a'}</div>
                 {m.entity_type === 'company' && <div><span>Registration</span>{m.registration_number || 'n/a'}</div>}
                 <div><span>Country</span>{m.country_of_incorporation || 'n/a'}</div>
@@ -587,10 +509,10 @@ export const MembershipApply = () => {
           <div className="mb-nav">
             {step > 0
               ? <button type="button" className="mb-btn mb-btn-ghost" onClick={() => setStep(s => s - 1)} disabled={busy}><ArrowLeft size={16} /> Back</button>
-              : <button type="button" className="mb-btn mb-btn-ghost" onClick={() => navigate('/membership')}><ArrowLeft size={16} /> Membership</button>}
+              : <button type="button" className="mb-btn mb-btn-ghost" onClick={() => navigate('/buyers')}><ArrowLeft size={16} /> Buyers</button>}
             {step < 3 && <Btn onClick={() => save(true)} disabled={busy || !form.category}>{busy ? 'Saving…' : 'Save and continue'}</Btn>}
             {step === 3 && <Btn onClick={() => setStep(4)} disabled={busy}>Continue</Btn>}
-            {step === 4 && <Btn onClick={submit} disabled={busy}>{busy ? 'Submitting…' : 'Submit my application'}</Btn>}
+            {step === 4 && <Btn onClick={submit} disabled={busy}>{busy ? 'Submitting…' : 'Send for verification'}</Btn>}
           </div>
         </div>
       </div>

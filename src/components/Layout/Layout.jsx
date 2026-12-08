@@ -101,7 +101,7 @@ const buildMenus = (isAdmin, role, permissions = {}, hasWbii = false) => {
       items: [
         { label: "Quality & Grades",    href: "/2tume/quality",    Icon: TbTag },
         { label: "Varieties",           href: "/2tume/varieties",  Icon: TbPlant2 },
-        { label: "Members",    href: "/2tume/members",    Icon: MdManageAccounts },
+        { label: "Buyers (verification)", href: "/2tume/members", Icon: MdManageAccounts },
             ],
     },
     {

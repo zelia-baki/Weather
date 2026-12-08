@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import axiosInstance from '../../axiosInstance';
 import Swal from 'sweetalert2';
 import { INK, GREEN, CLAY, SAND, BORDER, RUST, mono, sans, serif } from '../Shop/storefront';
@@ -28,6 +29,7 @@ const BUYER_TYPES = [
   { id: 'importer',    label: 'Importer',    hint: 'You import green coffee at volume' },
   { id: 'trader',      label: 'Trader',      hint: 'You buy and resell to other businesses' },
   { id: 'retailer',    label: 'Retailer',    hint: 'You sell to end customers' },
+  { id: 'cafe',        label: 'Café or restaurant', hint: 'You serve coffee to your customers' },
   { id: 'cooperative', label: 'Cooperative', hint: 'You buy on behalf of members' },
   { id: 'other',       label: 'Other',       hint: '' },
 ];
@@ -100,6 +102,15 @@ const AuctionAccessPanel = ({ auction, registration, onChange }) => {
   const [errors, setErrors] = useState({});
   const [step, setStep] = useState(0);
   const [busy, setBusy] = useState(false);
+  // Nkusu buyer profile (/buyers): a verified one registers in one click.
+  const [member, setMember] = useState(null);
+  const isIndividual = form.buyer_type === 'individual';
+
+  useEffect(() => {
+    if (!localStorage.getItem('token')) return;
+    axiosInstance.get('/api/membership/me')
+      .then(r => setMember(r.data.membership || null)).catch(() => {});
+  }, []);
 
   useEffect(() => {
     // Un profil déjà commencé se recharge : on ne redemande jamais deux fois
@@ -114,13 +125,16 @@ const AuctionAccessPanel = ({ auction, registration, onChange }) => {
   // ── Validation, par étape ──────────────────────────────────────────────────
   const validateStep = (s) => {
     const e = {};
-    if (s === 0) {
+    if (s === 0 && isIndividual) {
+      if (!form.country_of_incorporation?.trim()) e.country_of_incorporation = 'Required';
+    } else if (s === 0) {
       if (!form.company_name?.trim())             e.company_name = 'Required';
       if (!form.legal_name?.trim())               e.legal_name = 'Required';
       if (!form.registration_number?.trim())      e.registration_number = 'Required';
       if (!form.country_of_incorporation?.trim()) e.country_of_incorporation = 'Required';
     } else {
       if (!form.buyer_type)              e.buyer_type = 'Pick one';
+      if (isIndividual && !form.country_of_incorporation?.trim()) e.country_of_incorporation = 'Required';
       if (!form.contact_name?.trim())    e.contact_name = 'Required';
       if (!form.contact_phone?.trim())   e.contact_phone = 'Required';
       if (!form.contact_email?.trim())   e.contact_email = 'Required';
@@ -137,14 +151,17 @@ const AuctionAccessPanel = ({ auction, registration, onChange }) => {
     setStep(1);
   };
 
-  const submit = async () => {
-    const e = validateStep(1);
-    if (Object.keys(e).length) { setErrors(e); return; }
+  const submit = async (useProfile = false) => {
+    if (!useProfile) {
+      const e = validateStep(1);
+      if (Object.keys(e).length) { setErrors(e); return; }
+    }
 
     setBusy(true);
     try {
+      // With a verified buyer profile the server fills everything itself.
       const { data } = await axiosInstance.post(
-        `/api/auction/auctions/${auction.id}/register`, form);
+        `/api/auction/auctions/${auction.id}/register`, useProfile ? {} : form);
       onChange(data.registration);
       if (data.next_step === 'bid') {
         Swal.fire({ icon: 'success', title: 'You can now bid',
@@ -204,13 +221,43 @@ const AuctionAccessPanel = ({ auction, registration, onChange }) => {
         <p style={{ ...sans, fontSize: 14, lineHeight: 1.7,
           color: 'rgba(43,30,21,0.65)', marginBottom: 24 }}>
           {auction.access_mode === 'deposit'
-            ? `Bidding opens once your company details are on file and we receive a refundable deposit of ${fmt(auction.deposit_amount)} ${auction.currency}.`
+            ? `Bidding opens once your details are on file and we receive a refundable deposit of ${fmt(auction.deposit_amount)} ${auction.currency}.`
             : 'Our team reviews each bidder before the auction. Tell us who you are and we will come back to you shortly.'}
         </p>
 
-        <Steps step={step}/>
+        {member && member.status === 'approved' && member.is_verified ? (
+          <div style={{ border: `1px solid ${accent(0.3)}`, background: accent(0.05), borderRadius: 14, padding: '18px 20px' }}>
+            <div style={{ ...sans, fontSize: 14.5, fontWeight: 600, color: INK }}>
+              You have a verified buyer profile{member.member_number ? ` (${member.member_number})` : ''}.
+            </div>
+            <p style={{ ...sans, fontSize: 13.5, color: 'rgba(43,30,21,0.65)', margin: '6px 0 14px' }}>
+              We use it for this auction: nothing to fill in again.
+            </p>
+            <button onClick={() => submit(true)} disabled={busy} style={btn(true)}>
+              {busy ? 'Registering…' : 'Register with my buyer profile'}
+            </button>
+          </div>
+        ) : (
+        <>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 22 }}>
+          {[['company', 'A company'], ['individual', 'Myself, as an individual']].map(([who, label]) => {
+            const on = who === 'individual' ? isIndividual : !isIndividual;
+            return (
+              <button key={who} type="button"
+                onClick={() => { setErrors({}); setStep(who === 'individual' ? 1 : 0);
+                  setForm(f => ({ ...f, buyer_type: who === 'individual' ? 'individual' : (f.buyer_type === 'individual' ? '' : f.buyer_type) })); }}
+                style={{ ...sans, fontSize: 13.5, padding: '10px 16px', borderRadius: 100, cursor: 'pointer',
+                  border: `1px solid ${on ? GREEN : BORDER}`, background: on ? accent(0.08) : '#fff',
+                  color: on ? GREEN : 'rgba(43,30,21,0.65)', fontWeight: on ? 700 : 400 }}>
+                {label}
+              </button>
+            );
+          })}
+        </div>
 
-        {step === 0 ? (
+        {!isIndividual && <Steps step={step}/>}
+
+        {step === 0 && !isIndividual ? (
           <div style={{ display: 'grid', gap: 18 }}>
             <div style={{ display: 'grid',
               gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 18 }}>
@@ -255,6 +302,12 @@ const AuctionAccessPanel = ({ auction, registration, onChange }) => {
           </div>
         ) : (
           <div style={{ display: 'grid', gap: 18 }}>
+            {isIndividual ? (
+              <Field label="Country" required error={errors.country_of_incorporation}>
+                <input style={inputStyle(errors.country_of_incorporation)}
+                  value={form.country_of_incorporation || ''} onChange={set('country_of_incorporation')}/>
+              </Field>
+            ) : (
             <Field label="What kind of buyer are you" required error={errors.buyer_type}>
               <div style={{ display: 'grid',
                 gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
@@ -275,18 +328,19 @@ const AuctionAccessPanel = ({ auction, registration, onChange }) => {
                 ))}
               </div>
             </Field>
+            )}
 
             <div style={{ display: 'grid',
               gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 18 }}>
-              <Field label="Contact name" required error={errors.contact_name}
-                hint="Who commits the company">
+              <Field label={isIndividual ? 'Full name' : 'Contact name'} required error={errors.contact_name}
+                hint={isIndividual ? undefined : 'Who commits the company'}>
                 <input style={inputStyle(errors.contact_name)} value={form.contact_name || ''}
                   onChange={set('contact_name')}/>
               </Field>
-              <Field label="Role">
+              {!isIndividual && <Field label="Role">
                 <input style={inputStyle(false)} value={form.contact_role || ''}
                   onChange={set('contact_role')} placeholder="Head of sourcing"/>
-              </Field>
+              </Field>}
               <Field label="Phone" required error={errors.contact_phone}>
                 <input style={inputStyle(errors.contact_phone)} value={form.contact_phone || ''}
                   onChange={set('contact_phone')} placeholder="+256 7XX XXX XXX"/>
@@ -296,21 +350,21 @@ const AuctionAccessPanel = ({ auction, registration, onChange }) => {
                   value={form.contact_email || ''} onChange={set('contact_email')}/>
               </Field>
               <Field label="Shipping country"
-                hint="Leave blank to use your country of incorporation">
+                hint={isIndividual ? 'Leave blank to use your country' : 'Leave blank to use your country of incorporation'}>
                 <input style={inputStyle(false)} value={form.shipping_country || ''}
                   onChange={set('shipping_country')}/>
               </Field>
-              <Field label="Years in business">
+              {!isIndividual && <Field label="Years in business">
                 <input type="number" min="0" style={inputStyle(false)}
                   value={form.years_in_business || ''} onChange={set('years_in_business')}/>
-              </Field>
+              </Field>}
             </div>
 
-            <Field label="Annual green coffee volume (kg)"
+            {!isIndividual && <Field label="Annual green coffee volume (kg)"
               hint="Helps us set your bidding limit (an estimate is fine)">
               <input type="number" min="0" step="0.01" style={inputStyle(false)}
                 value={form.annual_volume_kg || ''} onChange={set('annual_volume_kg')}/>
-            </Field>
+            </Field>}
 
             <Field label="What you look for"
               hint="Cup profiles, certifications, processing methods">
@@ -318,13 +372,20 @@ const AuctionAccessPanel = ({ auction, registration, onChange }) => {
                 value={form.sourcing_notes || ''} onChange={set('sourcing_notes')}/>
             </Field>
 
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-              <button onClick={() => setStep(0)} style={btn(false)}>← Back</button>
-              <button onClick={submit} disabled={busy} style={btn(true)}>
+            <div style={{ display: 'flex', justifyContent: isIndividual ? 'flex-end' : 'space-between', gap: 12 }}>
+              {!isIndividual && <button onClick={() => setStep(0)} style={btn(false)}>← Back</button>}
+              <button onClick={() => submit(false)} disabled={busy} style={btn(true)}>
                 {busy ? 'Sending…' : 'Submit registration'}
               </button>
             </div>
           </div>
+        )}
+
+        <p style={{ ...sans, fontSize: 13, color: 'rgba(43,30,21,0.55)', marginTop: 22, marginBottom: 0 }}>
+          Bidding often? <Link to="/buyers" style={{ color: GREEN, fontWeight: 600 }}>Get a verified buyer profile</Link> once,
+          then register for any auction in one click.
+        </p>
+        </>
         )}
       </Shell>
     );
@@ -371,7 +432,7 @@ const AuctionAccessPanel = ({ auction, registration, onChange }) => {
           Your registration is under review
         </h3>
         <p style={{ ...sans, fontSize: 14, color: 'rgba(43,30,21,0.65)', margin: 0 }}>
-          We check company details before opening bidding. You will hear from us shortly.
+          We check your details before opening bidding. You will hear from us shortly.
         </p>
       </Shell>
     );
