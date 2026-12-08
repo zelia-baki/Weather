@@ -6,10 +6,9 @@ import {
   sans, serif, mono, EASE,
 } from './storefront';
 import { PHOTOS, FullBleed, Credit } from './StoryPhotos';
-import { MapPin, Scale, BadgeCheck, QrCode as QrIcon, Gavel, Check, ArrowRight, ScanLine } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import axiosInstance from '../../axiosInstance';
 import { IS_TUME, TradeNetwork, usePolling } from './live';
-import { QrCode } from '../Receipt/VerifyExtras';
 
 import { accent } from './storefront';
 // =============================================================================
@@ -118,25 +117,9 @@ const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'];
 const ITALIC = IS_TUME ? 'normal' : 'italic';
 const AMBER = '#ffb072';
 const NAVY = '#0b1b2b';
-const PAPER_BG = '#f4f2ed';
-const STEEL_TONE = '#5b7a99';
 
-// Photos: 2tume shows the whole market (warehouse, grains, nuts, cocoa,
-// oilseeds); Nkusu keeps its coffee and forest story.
-const PEXELS = (src, alt, credit = '') => ({ src, alt, credit, source: 'Pexels' });
-const STORY_PHOTOS = IS_TUME
-  ? {
-      opening: PEXELS('/story/2tume/market.jpg', 'Open sacks of grains, pulses and spices at a market'),
-      pairA: [PEXELS('/story/2tume/maize.jpg', 'Maize cobs drying on the ground'),
-        PEXELS('/story/2tume/cocoa.jpg', 'Cocoa beans drying in the sun', 'Loannes Marc')],
-      pairACaptions: ['Maize, drying in the sun.', 'Cocoa beans, a few hills away.'],
-      wide: PEXELS('/story/2tume/warehouse.jpg', 'Stacked jute sacks in a warehouse, each with its lot number', 'Christian Dala'),
-      wideCaption: 'Stored under seal. Every sack has a number.',
-      pairB: [PEXELS('/story/2tume/cashew.jpg', 'Raw cashew kernels', 'Nikita Belokhonov'),
-        PEXELS('/story/2tume/sesame.jpg', 'A bowl of sesame seeds')],
-      pairBCaptions: ['Graded on what can be measured.', 'Sold to anyone who can read the record.'],
-    }
-  : {
+// Photos: the coffee and forest story.
+const STORY_PHOTOS = {
       opening: PHOTOS.hillside,
       pairA: [PHOTOS.cherries, PHOTOS.cocoa],
       pairACaptions: ['Coffee cherries, ripening on the branch.', 'Cocoa pods, a few hills away.'],
@@ -144,106 +127,6 @@ const STORY_PHOTOS = IS_TUME
       wideCaption: 'Picked by hand, one cherry at a time.',
       pairB: [PHOTOS.bucket, PHOTOS.drying],
       pairBCaptions: ['The day’s harvest.', 'Dried slowly, on raised beds.'],
-    };
-
-// ── 2tume: the life of a lot (sticky, scroll-driven) ─────────────────────────
-const JOURNEY = [
-  { icon: MapPin, title: 'Mapped', body: 'The farm is mapped. Its coordinates travel with every lot it produces.', field: ['Origin', 'Farm mapped'] },
-  { icon: Scale, title: 'Weighed', body: 'At the warehouse gate the lot is weighed and sampled, in front of the depositor.', field: ['Weight', 'Recorded at the gate'] },
-  { icon: BadgeCheck, title: 'Graded', body: 'Moisture, defects, size: measured, not claimed. The grade follows from the numbers.', field: ['Grade', 'Assigned from measurements'] },
-  { icon: QrIcon, title: 'Receipted', body: 'A warehouse receipt is issued, with its own QR code that anyone can check.', field: ['Receipt', 'Issued, with QR code'] },
-  { icon: Gavel, title: 'Sold in the open', body: 'Fixed price in the shop, or at auction. The record goes with the lot.', field: ['Market', 'Listed in the open'] },
-];
-
-const LotJourney = () => {
-  const ref = useRef(null);
-  const [p, setP] = useState(0);
-  useEffect(() => {
-    let frame;
-    const update = () => {
-      const node = ref.current;
-      if (!node) return;
-      const r = node.getBoundingClientRect();
-      setP(Math.max(0, Math.min(1, -r.top / Math.max(r.height - window.innerHeight, 1))));
-    };
-    const onScroll = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(update); };
-    update();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll);
-    return () => { cancelAnimationFrame(frame); window.removeEventListener('scroll', onScroll); window.removeEventListener('resize', onScroll); };
-  }, []);
-  const active = Math.min(JOURNEY.length - 1, Math.floor(p * JOURNEY.length * 0.999));
-
-  return (
-    <section ref={ref} className="os-journey" style={{ height: `${JOURNEY.length * 50 + 40}vh`, position: 'relative', margin: '40px 0' }}>
-      <div className="os-journey-sticky">
-        <div className="os-journey-grid">
-          <div>
-            <div style={{ ...mono, fontSize: 11, letterSpacing: 2.6, textTransform: 'uppercase', color: GREEN, marginBottom: 14 }}>The life of a lot</div>
-            <h2 style={{ ...serif, fontSize: 'clamp(28px, 3vw, 40px)', lineHeight: 1.05, fontWeight: 600, letterSpacing: '-0.025em', color: INK, margin: '0 0 28px' }}>
-              Five steps, <span style={{ color: GREEN }}>one record.</span>
-            </h2>
-            <ol style={{ listStyle: 'none', margin: 0, padding: 0, position: 'relative' }}>
-              <span aria-hidden="true" className="os-rail"><span style={{ height: `${p * 100}%` }} /></span>
-              {JOURNEY.map((step, i) => {
-                const Icon = step.icon;
-                const on = i <= active;
-                const now = i === active;
-                return (
-                  <li key={step.title} style={{ display: 'flex', alignItems: 'flex-start', gap: 16, padding: '0 0 18px' }}>
-                    {/* Only the current step is solid; done steps are a pale tint, upcoming ones a thin outline */}
-                    <span style={{ width: 34, height: 34, borderRadius: 10, flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                      position: 'relative', zIndex: 1, transition: `all .5s ${EASE}`,
-                      background: now ? GREEN : on ? 'rgba(210,78,12,0.08)' : PAPER_BG,
-                      color: now ? '#fff' : on ? GREEN : FAINT,
-                      border: `1px solid ${now ? GREEN : on ? 'rgba(210,78,12,0.18)' : BORDER}` }}>
-                      <Icon size={16} strokeWidth={1.8} />
-                    </span>
-                    <span style={{ paddingTop: 6 }}>
-                      <span style={{ ...sans, fontSize: 15.5, fontWeight: now ? 600 : 500, color: on ? INK : FAINT, display: 'block', lineHeight: 1.3,
-                        transition: 'color .4s ease' }}>{step.title}</span>
-                      <span style={{ ...sans, fontSize: 13.5, lineHeight: 1.6, color: MUTED, display: 'block', maxHeight: now ? 70 : 0, overflow: 'hidden',
-                        opacity: now ? 1 : 0, marginTop: now ? 4 : 0, maxWidth: 380, transition: `all .5s ${EASE}` }}>{step.body}</span>
-                    </span>
-                  </li>
-                );
-              })}
-            </ol>
-          </div>
-
-          {/* The receipt fills in as the lot moves along */}
-          <div className="os-receipt" aria-hidden="true">
-            <div className="os-receipt-head">
-              <span>Warehouse receipt</span>
-              <span style={{ color: active >= 3 ? GREEN : FAINT, transition: 'color .4s ease' }}>{active >= 3 ? 'Issued' : 'In progress'}</span>
-            </div>
-            {JOURNEY.map((step, i) => (
-              <div key={step.title} className="os-receipt-row" style={{ opacity: i <= active ? 1 : 0.35 }}>
-                <span style={{ ...mono, fontSize: 10, letterSpacing: 1.4, textTransform: 'uppercase', color: FAINT }}>{step.field[0]}</span>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, ...sans, fontSize: 13.5, color: i <= active ? INK : FAINT }}>
-                  {i <= active ? step.field[1] : 'Pending'}
-                  <span className="os-check" style={{ transform: i <= active ? 'scale(1)' : 'scale(0)',
-                    color: i === active ? GREEN : STEEL_TONE, borderColor: i === active ? 'rgba(210,78,12,0.35)' : 'rgba(11,27,43,0.15)' }}>
-                    <Check size={10} strokeWidth={2.5} />
-                  </span>
-                </span>
-              </div>
-            ))}
-            <div className="os-receipt-qr" style={{ opacity: active >= 3 ? 1 : 0, transform: active >= 3 ? 'none' : 'scale(.85)' }}>
-              <QrCode value={`${window.location.origin}/verify`} size={76} label="Receipt QR code" />
-              <div>
-                <div style={{ ...sans, fontSize: 13, fontWeight: 600, color: INK }}>Scan to verify</div>
-                <div style={{ ...sans, fontSize: 12.5, color: MUTED, marginTop: 2, lineHeight: 1.5 }}>Opens the live record in the register.</div>
-                <Link to="/verify" style={{ ...sans, display: 'inline-flex', alignItems: 'center', gap: 6, marginTop: 6, fontSize: 12.5, fontWeight: 600, color: GREEN, textDecoration: 'none' }}>
-                  <ScanLine size={14} /> Verify a receipt
-                </Link>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
 };
 
 // ── 2tume: today on the exchange (live numbers, nothing invented) ────────────
@@ -745,7 +628,6 @@ const OurStory = () => {
               <PhotoPair left={STORY_PHOTOS.pairA[0]} right={STORY_PHOTOS.pairA[1]} captions={STORY_PHOTOS.pairACaptions} />
             )}
             {i === ARTICLE.quoteAfter && <PullQuote />}
-            {i === ARTICLE.quoteAfter && IS_TUME && <LotJourney />}
             {i === 2 && <FullBleed photo={STORY_PHOTOS.wide} caption={STORY_PHOTOS.wideCaption} height="78vh" />}
             {i === 3 && <KeywordBand />}
           </React.Fragment>
