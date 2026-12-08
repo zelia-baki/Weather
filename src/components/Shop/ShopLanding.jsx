@@ -586,7 +586,7 @@ const CategoryCard = ({ cat, index }) => {
 
       <div style={{ padding: '22px 24px 22px', display: 'flex', flexDirection: 'column', flex: 1 }}>
         <h3 style={{ ...serif, fontSize: 30, lineHeight: 1.05, fontWeight: 500, color: INK, margin: '0 0 8px' }}>{cat.name}</h3>
-        <p style={{ ...sans, fontSize: 13.5, lineHeight: 1.6, color: MUTED, margin: 0 }}>{cropCopy(cat.name)}</p>
+        <p style={{ ...sans, fontSize: 13.5, lineHeight: 1.6, color: MUTED, margin: 0 }}>{cat.description?.trim() || cropCopy(cat.name)}</p>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 12,
           marginTop: 'auto', paddingTop: 18 }}>
           <span style={{ ...sans, fontSize: 12, color: MUTED }}>

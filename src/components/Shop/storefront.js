@@ -93,12 +93,18 @@ export const FONTS_URL = TUME
 export const EASE = 'cubic-bezier(.22,1,.36,1)';
 
 // ── Navigation shared by the landing header, the shop header and the footer ─
-export const STORE_NAV = [
+// Nkusu (boss, 2026-12-08): only Shop and Auctions, plus Wholesale (business
+// buyers) in the place of Verify. "Our story" moves to the footer.
+export const STORE_NAV = TUME ? [
   { to: '/shop', label: 'Shop', end: true },
   { to: '/auctions', label: 'Auctions' },
-  ...(TUME ? [{ to: '/otc', label: 'OTC' }, { to: '/membership', label: 'Membership' }] : []),
+  { to: '/otc', label: 'OTC' }, { to: '/membership', label: 'Membership' },
   { to: '/verify', label: 'Verify' },
   { to: '/shop/ourstory', label: 'Our story' },
+] : [
+  { to: '/shop', label: 'Shop', end: true },
+  { to: '/auctions', label: 'Auctions' },
+  { to: '/wholesale', label: 'Wholesale' },
 ];
 
 /** One line that says what this storefront is, per domain. */

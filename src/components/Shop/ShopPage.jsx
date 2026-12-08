@@ -122,6 +122,22 @@ const ShopPage = () => {
         </label>
       </div>
 
+      {/* ── Description of the chosen category (written in the admin) ─── */}
+      {(() => {
+        const cat = categories.find(c => String(c.id) === String(activeCategory));
+        const text = cat?.description?.trim();
+        return text ? (
+          <div style={{ maxWidth: 1180, margin: '0 auto', padding: '22px 24px 0' }}>
+            <p style={{ ...serif, fontSize: 22, lineHeight: 1.45, color: INK, margin: 0, maxWidth: 760 }}>
+              <span style={{ ...sans, fontSize: 11, fontWeight: 600, letterSpacing: 2, textTransform: 'uppercase', color: BROWN, display: 'block', marginBottom: 6 }}>
+                {cat.name}
+              </span>
+              {text}
+            </p>
+          </div>
+        ) : null;
+      })()}
+
       {/* ── Grid ─────────────────────────────────────────────────────── */}
       <div style={{ maxWidth: 1180, margin: '0 auto', padding: '28px 24px 110px' }}>
         {!loading && !error && (
