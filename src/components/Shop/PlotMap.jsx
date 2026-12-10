@@ -31,6 +31,14 @@ const project = (lat, lng, z) => {
   };
 };
 
+/** World pixel at zoom z → lat/lng (inverse of project). */
+const unproject = (x, y, z) => {
+  const scale = TILE * 2 ** z;
+  const lng = (x / scale) * 360 - 180;
+  const n = Math.PI - (2 * Math.PI * y) / scale;
+  return { lat: (180 / Math.PI) * Math.atan(Math.sinh(n)), lng };
+};
+
 /** "0.3476, 32.5825" (or an object) → { lat, lng }, or null. */
 export const parseLatLng = (value) => {
   if (!value) return null;
@@ -60,6 +68,26 @@ export const parseRing = (value) => {
   return ring.length >= 3 ? ring : null;
 };
 
+/** Is { lat, lng } inside the ring [{ lat, lng }…]? (ray casting) */
+export const insideRing = (pt, ring) => {
+  if (!pt || !ring) return null;
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[i]; const b = ring[j];
+    if ((a.lat > pt.lat) !== (b.lat > pt.lat)
+      && pt.lng < ((b.lng - a.lng) * (pt.lat - a.lat)) / (b.lat - a.lat) + a.lng) inside = !inside;
+  }
+  return inside;
+};
+
+/** Centre of a ring (mean of its vertices, the closing vertex counted once). */
+export const ringCenter = (ring) => {
+  if (!ring?.length) return null;
+  const last = ring[ring.length - 1];
+  const pts = ring.length > 1 && last.lat === ring[0].lat && last.lng === ring[0].lng ? ring.slice(0, -1) : ring;
+  return { lat: pts.reduce((s, p) => s + p.lat, 0) / pts.length, lng: pts.reduce((s, p) => s + p.lng, 0) / pts.length };
+};
+
 const useSize = () => {
   const ref = useRef(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -84,15 +112,25 @@ const ZoomButton = ({ onClick, label, children, disabled }) => (
   </button>
 );
 
-const PlotMap = ({ point, ring, height = 360, initialZoom, controls = true, radius = 18 }) => {
+// points (optional): several numbered pins [{ lat, lng, label? }], e.g. the farms of a receipt.
+// rings (optional): several boundaries at once, e.g. the plots of the farms of a receipt.
+// pinInRing (optional): also show the point's pin over the boundary (e.g. a tree inside its forest).
+const PlotMap = ({ point, ring, rings, points, pinInRing = false, height = 360, initialZoom, controls = true, radius = 18 }) => {
   const [boxRef, { width }] = useSize();
   const [userZoom, setUserZoom] = useState(null);
+  const [userCenter, setUserCenter] = useState(null);   // after a drag
+  const drag = useRef(null);
+  const many = points?.length > 1 ? points : null;
+  if (!point && points?.length === 1) point = points[0];
+  const outlines = useMemo(() => [ring, ...(rings || [])].filter(r => r?.length >= 3), [ring, rings]);
 
-  // Centre and starting zoom: fit the boundary when there is one.
-  const { center, fitZoom } = useMemo(() => {
-    if (ring) {
-      const lats = ring.map(p => p.lat);
-      const lngs = ring.map(p => p.lng);
+  // Centre and starting zoom: fit the boundaries and the pins when there are some.
+  const { center: fitCenter, fitZoom } = useMemo(() => {
+    const all = [...outlines.flat(), ...(many || []), ...(outlines.length && pinInRing && point ? [point] : [])];
+    const box = all.length > 1 ? all : null;
+    if (box) {
+      const lats = box.map(p => p.lat);
+      const lngs = box.map(p => p.lng);
       const c = { lat: (Math.min(...lats) + Math.max(...lats)) / 2, lng: (Math.min(...lngs) + Math.max(...lngs)) / 2 };
       let z = MAX_ZOOM;
       for (; z > MIN_ZOOM; z--) {
@@ -100,12 +138,36 @@ const PlotMap = ({ point, ring, height = 360, initialZoom, controls = true, radi
         const b = project(Math.min(...lats), Math.max(...lngs), z);
         if (Math.abs(b.x - a.x) < (width || 600) * 0.6 && Math.abs(b.y - a.y) < height * 0.6) break;
       }
-      return { center: c, fitZoom: z };
+      return { center: c, fitZoom: outlines.length ? z : Math.min(z, POINT_ZOOM) };
     }
     return { center: point, fitZoom: POINT_ZOOM };
-  }, [ring, point, width, height]);
+  }, [outlines, many, point, pinInRing, width, height]);
 
   const z = userZoom ?? initialZoom ?? fitZoom;
+  const center = userCenter || fitCenter;
+  const moved = userCenter != null || userZoom != null;
+
+  // Drag to move the map, wheel / double-click to zoom (only with the controls)
+  const onPointerDown = (e) => {
+    if (!controls || !center || e.button > 0 || e.target.closest('button')) return;
+    const c = project(center.lat, center.lng, z);
+    drag.current = { x: e.clientX, y: e.clientY, cx: c.x, cy: c.y, z };
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  };
+  const onPointerMove = (e) => {
+    const d = drag.current;
+    if (!d) return;
+    setUserCenter(unproject(d.cx - (e.clientX - d.x), d.cy - (e.clientY - d.y), d.z));
+  };
+  const onPointerUp = () => { drag.current = null; };
+  const zoomBy = (step) => setUserZoom(Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, z + step)));
+  useEffect(() => {
+    const node = boxRef.current;
+    if (!node || !controls) return undefined;
+    const onWheel = (e) => { e.preventDefault(); zoomBy(e.deltaY < 0 ? 1 : -1); };
+    node.addEventListener('wheel', onWheel, { passive: false });
+    return () => node.removeEventListener('wheel', onWheel);
+  }); // eslint-disable-line react-hooks/exhaustive-deps
 
   const view = useMemo(() => {
     if (!center || !width) return null;
@@ -131,12 +193,16 @@ const PlotMap = ({ point, ring, height = 360, initialZoom, controls = true, radi
   if (!center) return null;
 
   const pin = view && point ? view.toScreen(point) : null;
-  const path = view && ring
-    ? ring.map((p, i) => { const s = view.toScreen(p); return `${i ? 'L' : 'M'}${s.x.toFixed(1)},${s.y.toFixed(1)}`; }).join(' ') + ' Z'
-    : null;
+  const paths = view ? outlines.map(r =>
+    r.map((p, i) => { const s = view.toScreen(p); return `${i ? 'L' : 'M'}${s.x.toFixed(1)},${s.y.toFixed(1)}`; }).join(' ') + ' Z') : [];
+  const path = paths.length > 0;
 
   return (
-    <div ref={boxRef} style={{ position: 'relative', height, overflow: 'hidden', borderRadius: radius, background: FOREST }}>
+    <div ref={boxRef}
+      onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
+      onDoubleClick={controls ? () => zoomBy(1) : undefined}
+      style={{ position: 'relative', height, overflow: 'hidden', borderRadius: radius, background: FOREST,
+        cursor: controls ? (drag.current ? 'grabbing' : 'grab') : undefined, touchAction: controls ? 'none' : undefined, userSelect: 'none' }}>
       {view?.tiles.map(t => (
         <img key={t.key} src={t.src} alt="" draggable={false} loading="lazy"
           style={{ position: 'absolute', left: t.x, top: t.y, width: TILE, height: TILE, userSelect: 'none' }} />
@@ -148,11 +214,23 @@ const PlotMap = ({ point, ring, height = 360, initialZoom, controls = true, radi
 
       {path && (
         <svg width={width} height={height} style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }} aria-hidden="true">
-          <path d={path} fill="rgba(226,183,124,0.22)" stroke={GLOW} strokeWidth="2.2" strokeLinejoin="round" />
+          {paths.map((d, i) => <path key={i} d={d} fill="rgba(226,183,124,0.22)" stroke={GLOW} strokeWidth="2.2" strokeLinejoin="round" />)}
         </svg>
       )}
 
-      {pin && !path && (
+      {view && many && many.map((p, i) => {
+        const s = view.toScreen(p);
+        return (
+          <div key={i} title={p.label} style={{ position: 'absolute', left: s.x, top: s.y, transform: 'translate(-50%,-50%)',
+            width: 22, height: 22, borderRadius: '50%', background: GLOW, border: '2px solid #fbf8f2',
+            boxShadow: '0 2px 8px rgba(0,0,0,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center',
+            ...sans, fontSize: 11, fontWeight: 700, color: '#2b1e15' }}>
+            {i + 1}
+          </div>
+        );
+      })}
+
+      {pin && (!path || pinInRing) && !many && (
         <div aria-hidden="true" style={{ position: 'absolute', left: pin.x, top: pin.y, transform: 'translate(-50%,-50%)' }}>
           <span className="pm-pulse" style={{ position: 'absolute', left: '50%', top: '50%', width: 90, height: 90,
             marginLeft: -45, marginTop: -45, borderRadius: '50%', border: `2px solid ${GLOW}` }} />
@@ -166,6 +244,10 @@ const PlotMap = ({ point, ring, height = 360, initialZoom, controls = true, radi
         <ZoomButton label="Zoom in" disabled={z >= MAX_ZOOM} onClick={() => setUserZoom(Math.min(MAX_ZOOM, z + 1))}>+</ZoomButton>
         <span style={{ height: 1, background: 'rgba(43,30,21,0.12)' }} />
         <ZoomButton label="Zoom out" disabled={z <= MIN_ZOOM} onClick={() => setUserZoom(Math.max(MIN_ZOOM, z - 1))}>−</ZoomButton>
+        {moved && <>
+          <span style={{ height: 1, background: 'rgba(43,30,21,0.12)' }} />
+          <ZoomButton label="Back to the start view" onClick={() => { setUserCenter(null); setUserZoom(null); }}>⟲</ZoomButton>
+        </>}
       </div>}
 
       <span style={{ position: 'absolute', left: 10, bottom: 8, ...sans, fontSize: 10, color: 'rgba(255,255,255,0.75)',

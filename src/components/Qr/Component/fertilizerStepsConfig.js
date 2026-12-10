@@ -1,3 +1,6 @@
+import { PAYMENT_TYPES } from "./paymentTypes";
+import { storeField } from "./formStepsConfig";
+
 // Fertilizer QR form steps configuration
 export const createFertilizerFormSteps = (farmBlocks, stores, agroInputType, agroInputCategory) => [
   {
@@ -45,14 +48,13 @@ export const createFertilizerFormSteps = (farmBlocks, stores, agroInputType, agr
   {
     title: "Store & Transaction Information",
     fields: [
-      { type: "select", name: "payment_type", label: "Payment Type", required: true,
-        options: [{ value: "cash", label: "Cash" }, { value: "credit", label: "Credit" },
-                  { value: "mobilemoney", label: "Mobile Money" }, { value: "visa", label: "Visa" }] },
-      { type: "select", name: "store_id",   label: "Store ID",   required: true,
-        options: stores.map((s) => ({ value: s.id, label: String(s.id) })) },
-      { type: "select", name: "store_name", label: "Store Name", required: true,
-        options: stores.map((s) => ({ value: s.name, label: s.name })) },
+      { type: "select", name: "payment_type", label: "Payment Type", required: true, options: PAYMENT_TYPES },
+      storeField(stores),
       { type: "date",   name: "transaction_date", label: "Transaction Date", required: true },
+      { type: "number", name: "down_payment_amount", label: "Down Payment (UGX)", required: false,
+        placeholder: "Amount paid now — for Credit / Down payment" },
+      { type: "number", name: "balance", label: "Balance (UGX)", readOnly: true,
+        placeholder: "Auto-computed: Total Price − Down Payment" },
     ],
   },
 ];

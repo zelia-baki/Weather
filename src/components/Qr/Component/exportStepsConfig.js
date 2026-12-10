@@ -1,3 +1,5 @@
+import { storeField } from "./formStepsConfig";
+
 // Export form steps configuration
 export const createExportFormSteps = (
   farmBlocks, farmerGroups, districts, categorys,
@@ -18,17 +20,18 @@ export const createExportFormSteps = (
             { type: "number", name: `farm_${index}_qty`,      label: "Quantity",     required: true  },
           ],
         })),
+        // Groupement(s) du lot : repris de la fiche de chaque ferme (un lot peut en mélanger plusieurs)
         {
-          type: "select", name: "farmergroup_id", label: "Farmer Group", required: true,
-          options: farmerGroups.map((g) => ({ value: g.id, label: g.name })),
+          type: "text", name: "farmergroup_name", label: "Farmer group(s) of the lot", readOnly: true, wide: true,
+          placeholder: "Filled in from each farm's record",
         },
         // Dans Step 1, remplacer la ligne geolocation par :
         {
           type: "text",
           name: "geolocation",
-          label: "Geolocation",
+          label: "Lot geolocation (lat, lng)",
           required: true,
-          placeholder: "Auto-detected or enter manually: lat, lng",
+          placeholder: "Taken from the first farm, or enter: lat, lng",
         },
       ],
     },
@@ -87,16 +90,7 @@ export const createExportFormSteps = (
     // Step 4 : Store
     {
       title: "Store Information",
-      fields: [
-        {
-          type: "select", name: "store_id", label: "Store ID", required: true,
-          options: stores.map((s) => ({ value: s.id, label: String(s.id) })),
-        },
-        {
-          type: "select", name: "store_name", label: "Store Name", required: true,
-          options: stores.map((s) => ({ value: s.name, label: s.name })),
-        },
-      ],
+      fields: [storeField(stores)],
     },
 
     // Step 5 : Export

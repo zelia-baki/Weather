@@ -14,6 +14,7 @@ import { Link, useParams } from "react-router-dom";
 import axios from "axios";
 import { BRAND } from "../../../brand";
 import PlotMap, { parseLatLng } from "../../Shop/PlotMap";
+import { paymentLabel } from "../Component/paymentTypes";
 import {
   BG, WHITE, INK, BROWN, GREEN, RUST, BORDER, MUTED, FAINT, GREEN_TINT, BROWN_TINT,
   sans, serif, mono, EASE,
@@ -35,17 +36,17 @@ const LABELS = {
   down_payment_amount: "Down payment", balance: "Balance", payment_type: "Payment",
   season: "Season", country_of_origin: "Country of origin", transaction_date: "Transaction date",
   destination_country: "Destination", channel_partner: "Channel partner",
-  end_customer_name: "End customer", farmergroup_id: "Farmer group", coffeeType: "Coffee type",
+  end_customer_name: "End customer", farmergroup_id: "Farmer group", farmergroup_name: "Farmer group", coffeeType: "Coffee type",
   hscode: "HS code", geolocation: "Geolocation", agroInputType: "Agro-input type",
   agroInputCategory: "Category", agroInputSubCategory: "Level",
   application_date: "Application date", application_rate: "Application rate (kg/acre)",
-  forest_name: "Forest", tree_type: "Tree type", date_cutting: "Date of cutting",
+  forest_name: "Forest", tree_name: "Tree", tree_type: "Tree type", date_cutting: "Date of cutting",
   gps_coordinates: "GPS", height: "Height (m)", diameter: "Diameter (cm)",
 };
 // Already shown in a dedicated card
 const SHOWN_ELSEWHERE = new Set([
   "batch_number", "produceCategory", "crop_category", "crop", "Crop_grade", "crop_grade",
-  "store_name", "forest_id",
+  "store_name", "forest_id", "crop_name", "crop_category_name", "tree_id", "gps_source",
 ]);
 const MONEY = new Set(["price_per_kg", "total_value", "total_price", "down_payment_amount", "balance"]);
 const WEIGHT = new Set(["produce_weight", "agroinput_weight"]);
@@ -65,7 +66,7 @@ function date(iso) {
 const formatValue = (k, v) => {
   if (MONEY.has(k)) return `${num(v)} UGX`;
   if (WEIGHT.has(k)) return `${num(v)} kg`;
-  if (k === "payment_type") return String(v).replace(/_/g, " ");
+  if (k === "payment_type") return paymentLabel(v);
   if (/date|cutting/i.test(k)) return date(v) || String(v);
   return String(v);
 };
@@ -276,7 +277,9 @@ export default function QrTrace() {
 
   const { loading, data, error } = state;
   const details = data
-    ? Object.entries(data.details || {}).filter(([k, v]) => !SHOWN_ELSEWHERE.has(k) && typeof v !== "object")
+    ? Object.entries(data.details || {}).filter(([k, v]) => !SHOWN_ELSEWHERE.has(k) && typeof v !== "object"
+        // le nom du groupement remplace son ID quand le reçu l'a
+        && !(k === "farmergroup_id" && data.details.farmergroup_name))
     : [];
 
   return (

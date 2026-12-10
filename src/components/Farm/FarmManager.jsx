@@ -16,8 +16,8 @@ import * as turf from '@turf/turf';
 import {
   Sprout, Search, Map, PenLine, ClipboardList, BarChart2,
   Leaf, Radio, Trash2, Plus, Edit2, Upload, FolderOpen,
-  ChevronLeft, ChevronRight, AlertTriangle, X, Check,
-  Loader2, Wheat, Award, MapPin, ChevronDown, ChevronUp,
+  ChevronLeft, ChevronRight, AlertTriangle, X,
+  Wheat, Award, MapPin, ChevronDown,
   Download,
   LayoutGrid, Rows3, PanelLeftClose, PanelLeftOpen, PanelRightOpen, Filter, Wrench, Keyboard, Users,
 } from 'lucide-react';
@@ -32,35 +32,8 @@ const canManageGroups = () => {
     return Boolean(sub.is_admin || sub.permissions?.farmergroup);
   } catch { return false; }
 };
-import PolygonDrawer from '../mapbox/PolygonDrawer.jsx';
-
-const EMPTY_FORM = {
-  name: '', subcounty: '', district_id: '', farmergroup_id: '',
-  geolocation: '', phonenumber1: '', phonenumber2: '', gender: '', cin: '',
-  government_id: '', // ★ NOUVEAU — identifiant officiel délivré par une autorité, optionnel
-};
-
-const inputCls = (err) =>
-  `w-full border rounded-xl px-3.5 py-2.5 text-sm transition-all outline-none
-   bg-white text-gray-800 placeholder-gray-400
-   focus:ring-2 focus:border-transparent
-   ${err ? 'border-red-300 focus:ring-red-300' : 'border-gray-200 focus:ring-emerald-400 hover:border-gray-300'}`;
-
-const selectCls = (err) =>
-  `w-full border rounded-xl px-3.5 py-2.5 text-sm transition-all outline-none
-   bg-white text-gray-800
-   focus:ring-2 focus:border-transparent
-   ${err ? 'border-red-300 focus:ring-red-300' : 'border-gray-200 focus:ring-emerald-400 hover:border-gray-300'}`;
-
-const Field = ({ label, required, error, children }) => (
-  <div className="flex flex-col gap-1.5">
-    <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider flex items-center gap-1">
-      {label}{required && <span className="text-red-400">*</span>}
-    </label>
-    {children}
-    {error && <p className="text-xs text-red-500 flex items-center gap-1"><AlertTriangle size={11} />{error}</p>}
-  </div>
-);
+// Formulaire de ferme (création / modification + polygone) : composant partagé avec Digital Trace
+import FarmFormDrawer from './FarmFormDrawer.jsx';
 
 const readJSON = (k, fallback) => { try { return JSON.parse(localStorage.getItem(k)) ?? fallback; } catch { return fallback; } };
 
@@ -87,14 +60,11 @@ const FarmManager = () => {
   const [countriesList, setCountriesList] = useState([]);
   const [districts, setDistricts] = useState([]);
   const [farmerGroups, setFarmerGroups] = useState([]);
-  const [formData, setFormData] = useState(EMPTY_FORM);
-  const [formErrors, setFormErrors] = useState({});
-  const [currentFarmId, setCurrentFarmId] = useState(null);
+  const [editingFarm, setEditingFarm] = useState(null);   // ferme du formulaire (null = nouvelle)
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalFarms, setTotalFarms] = useState(0);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
   const [globalError, setGlobalError] = useState('');
   const [csvFile, setCsvFile] = useState(null);
   const [search, setSearch] = useState('');
@@ -152,10 +122,6 @@ const FarmManager = () => {
   const closeDetail = () => (window.innerWidth >= 1280 ? setDetailPanel('rail') : setQuery({ farm: null, tab: null }));
   const [loading, setLoading] = useState(true);
   const fileInputRef = useRef(null);
-
-  // ── NEW : carte intégrée ──────────────────────────────────────────────────
-  const [showMap, setShowMap] = useState(false);
-  const [drawnPolygon, setDrawnPolygon] = useState(null);   // GeoJSON complet
 
   const searchTimer = useRef(null);
 
@@ -233,87 +199,7 @@ const FarmManager = () => {
   };
   const clearSearch = () => { setSearch(''); setCurrentPage(1); fetchFarms(1, ''); };
 
-  // ── Callback appelé par PolygonDrawer à chaque modification ──────────────
-  const handlePolygonChange = useCallback((geojson) => {
-    setDrawnPolygon(geojson);
-
-    if (!geojson) {
-      // L'utilisateur a supprimé le polygone → on vide geolocation
-      setFormData(prev => ({ ...prev, geolocation: '' }));
-      return;
-    }
-
-    // Calcule le centroïde du polygone dessiné et remplit le champ geolocation
-    try {
-      const center = turf.centroid(geojson);
-      const [lng, lat] = center.geometry.coordinates;
-      setFormData(prev => ({
-        ...prev,
-        geolocation: `${lat.toFixed(6)}, ${lng.toFixed(6)}`,
-      }));
-      // Efface l'erreur geolocation si elle était affichée
-      setFormErrors(prev => ({ ...prev, geolocation: undefined }));
-    } catch (err) {
-      console.error('Centroid error:', err);
-    }
-  }, []);
-
-  const validate = () => {
-    const e = {};
-    if (!formData.name.trim()) e.name = 'Farm name is required';
-    if (!formData.subcounty) e.subcounty = 'Destination country is required';
-    if (!formData.district_id) e.district_id = 'District is required';
-    if (!formData.farmergroup_id) e.farmergroup_id = 'Farmer group is required';
-    if (!formData.geolocation.trim()) e.geolocation = 'Geolocation is required';
-    else {
-      const parts = formData.geolocation.trim().split(',');
-      if (parts.length !== 2 || parts.some(p => isNaN(parseFloat(p.trim()))))
-        e.geolocation = 'Format: latitude, longitude  (e.g. 0.3136, 32.5811)';
-    }
-    if (!formData.gender) e.gender = 'Gender is required';
-    if (!formData.cin.trim()) e.cin = 'National ID is required';
-    // government_id est optionnel : aucune validation requise
-    return e;
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    const errs = validate();
-    if (Object.keys(errs).length) { setFormErrors(errs); return; }
-    setSubmitting(true); setFormErrors({});
-
-    // Inclure le polygone GeoJSON dans le payload si disponible
-    const payload = { ...formData };
-    if (drawnPolygon) payload.polygon_geojson = JSON.stringify(drawnPolygon);
-
-    try {
-      if (currentFarmId) await axiosInstance.post(`/api/farm/${currentFarmId}/update`, payload);
-      else await axiosInstance.post('/api/farm/create', payload);
-      await fetchFarms(currentPage, search);
-      closeDrawer();
-      Swal.fire({
-        icon: 'success', title: currentFarmId ? 'Farm updated!' : 'Farm created!',
-        text: `"${formData.name}" saved.`, timer: 2000, showConfirmButton: false, customClass: { popup: 'rounded-2xl' }
-      });
-    } catch (err) {
-      Swal.fire({ icon: 'error', title: 'Error', text: err.response?.data?.msg || err.message || 'Could not save.', customClass: { popup: 'rounded-2xl' } });
-    } finally { setSubmitting(false); }
-  };
-
-  const handleEdit = (farm) => {
-    setFormData({
-      name: farm.name ?? '', subcounty: farm.subcounty ?? '', district_id: farm.district_id ?? '',
-      farmergroup_id: farm.farmergroup_id ?? '', geolocation: farm.geolocation ?? '',
-      phonenumber1: farm.phonenumber1 ?? farm.phonenumber ?? '', phonenumber2: farm.phonenumber2 ?? '',
-      gender: farm.gender ?? '', cin: farm.cin ?? '',
-      government_id: farm.government_id ?? '', // ★ NOUVEAU
-    });
-    setCurrentFarmId(farm.id);
-    setFormErrors({});
-    setShowMap(false);
-    setDrawnPolygon(null);
-    setDrawerOpen(true);
-  };
+  const handleEdit = (farm) => { setEditingFarm(farm); setDrawerOpen(true); };
 
   const handleDelete = async (farmId, farmName) => {
     const r = await Swal.fire({
@@ -328,22 +214,8 @@ const FarmManager = () => {
     } catch { setGlobalError('Error deleting farm.'); }
   };
 
-  const openDrawer = () => {
-    setFormData(EMPTY_FORM);
-    setCurrentFarmId(null);
-    setFormErrors({});
-    setShowMap(false);
-    setDrawnPolygon(null);
-    setDrawerOpen(true);
-  };
-  const closeDrawer = () => {
-    setDrawerOpen(false);
-    setFormData(EMPTY_FORM);
-    setCurrentFarmId(null);
-    setFormErrors({});
-    setShowMap(false);
-    setDrawnPolygon(null);
-  };
+  const openDrawer = () => { setEditingFarm(null); setDrawerOpen(true); };
+  const closeDrawer = () => setDrawerOpen(false);
 
   // ── Bulk upload : détecte CSV (lignes seules) vs GeoJSON (lignes + polygone) ──
   const handleBulkUpload = () => {
@@ -540,19 +412,19 @@ const FarmManager = () => {
   );
 
   return (
-    <div className="light-panel lg:flex lg:h-[calc(100vh-6.25rem)] lg:flex-col">
-      <PageHeader icon={Sprout} eyebrow="Farm" title="Farms"
-        subtitle={`${formatNumber(totalFarms)} ${search || activeFilters ? 'matching farms' : 'farms registered'} · click a farm to see its details on the right`}
-        actions={<Button icon={Plus} onClick={openDrawer}>Create farm</Button>} />
-
-      <div className={`grid gap-5 lg:min-h-0 lg:flex-1 lg:grid-rows-[minmax(0,1fr)] ${
+    // Grand écran : le titre ne couvre que le panneau et la liste ; le détail (3e colonne) monte en haut
+    <div className={`light-panel grid gap-y-5 lg:h-[calc(100vh-6.25rem)] lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-x-5 lg:gap-y-0 ${
         panel === 'rail'
           ? (detailPanel === 'rail' ? 'lg:grid-cols-[60px_minmax(0,1fr)_60px] xl:grid-cols-[60px_minmax(0,1fr)_60px]' : 'lg:grid-cols-[60px_minmax(0,1fr)_340px] xl:grid-cols-[60px_minmax(0,1fr)_420px]')
           : (detailPanel === 'rail' ? 'lg:grid-cols-[220px_minmax(0,1fr)_60px] xl:grid-cols-[260px_minmax(0,1fr)_60px]' : 'lg:grid-cols-[220px_minmax(0,1fr)_340px] xl:grid-cols-[260px_minmax(0,1fr)_420px]')}`}>
+      <div className="min-w-0 lg:col-span-2 lg:col-start-1 lg:row-start-1">
+        <PageHeader icon={Sprout} eyebrow="Farm" title="Farms"
+          subtitle={`${formatNumber(totalFarms)} ${search || activeFilters ? 'matching farms' : 'farms registered'} · click a farm to see its details on the right`} />
+      </div>
 
         {/* ── Colonne gauche : sections dépliables, ou barre d'icônes ── */}
         {panel === 'rail' ? (
-          <aside aria-label="Farm panel (collapsed)" className="hidden lg:block lg:self-start">
+          <aside aria-label="Farm panel (collapsed)" className="hidden lg:col-start-1 lg:row-start-2 lg:block lg:self-start">
             <div className="flex flex-col items-center gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm">
               {[
                 { k: 'expand', Icon: PanelLeftOpen, label: 'Show panel  ( [ )', onClick: () => setPanel('open') },
@@ -570,7 +442,7 @@ const FarmManager = () => {
             </div>
           </aside>
         ) : (
-          <aside aria-label="Farm panel" className="nk-scroll space-y-3 lg:self-start lg:h-full lg:overflow-y-auto lg:pr-1">
+          <aside aria-label="Farm panel" className="nk-scroll space-y-3 lg:col-start-1 lg:row-start-2 lg:self-start lg:h-full lg:overflow-y-auto lg:pr-1">
             <div className="flex items-center justify-between px-1">
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Panel</p>
               <button type="button" onClick={() => setPanel('rail')} title="Hide panel  ( [ )"
@@ -672,7 +544,7 @@ const FarmManager = () => {
         )}
 
         {/* ── Milieu : recherche + fermes ── */}
-        <section aria-label="Farms" className="nk-scroll min-w-0 lg:h-full lg:overflow-y-auto lg:pr-1">
+        <section aria-label="Farms" className="nk-scroll min-w-0 lg:col-start-2 lg:row-start-2 lg:h-full lg:overflow-y-auto lg:pr-1">
           {FARM_TOOLS[midView] && (
             selectedFarm ? (
               <div>
@@ -849,7 +721,7 @@ const FarmManager = () => {
 
         {/* ── Colonne droite : détail fixe de la ferme choisie, ou barre d'icônes ── */}
         {detailPanel === 'rail' ? (
-          <aside aria-label="Farm details (collapsed)" className="hidden lg:block lg:self-start">
+          <aside aria-label="Farm details (collapsed)" className="hidden lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:block lg:self-start">
             <div className="flex flex-col items-center gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm">
               <button type="button" onClick={() => setDetailPanel('open')} aria-label="Show details  ( ] )" title="Show details  ( ] )"
                 className="flex h-11 w-11 items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-slate-100">
@@ -872,7 +744,7 @@ const FarmManager = () => {
             </div>
           </aside>
         ) : (
-          <aside aria-label="Farm details" className="hidden lg:block lg:h-full lg:min-h-0">
+          <aside aria-label="Farm details" className="hidden lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:block lg:h-full lg:min-h-0">
             <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
               {selectedFarm ? (
                 <div className="flex min-h-0 flex-1 flex-col">{detail}</div>
@@ -886,7 +758,6 @@ const FarmManager = () => {
             </div>
           </aside>
         )}
-      </div>
 
       {/* ── Petits écrans : le détail s'ouvre par-dessus ──
           Pas quand un outil de la ferme (carte, rapports, satellite…) est ouvert au milieu :
@@ -899,218 +770,9 @@ const FarmManager = () => {
         </div>
       )}
 
-      {/* Drawer backdrop */}
-      {drawerOpen && (
-        <div
-          className="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm"
-          onClick={showMap ? undefined : closeDrawer}  // bloquer la fermeture quand la carte est ouverte
-        />
-      )}
-
-      {/* ── DRAWER ──────────────────────────────────────────────────────────── */}
-      <div className={`fixed top-0 right-0 h-full z-50 flex flex-col transition-all duration-300 ease-out light-panel
-                       bg-white shadow-2xl
-                       ${showMap ? 'w-full max-w-5xl' : 'w-full max-w-lg'}
-                       ${drawerOpen ? 'translate-x-0' : 'translate-x-full'}`}>
-
-        {/* Header du drawer */}
-        <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100 flex-shrink-0">
-          <div>
-            <h2 className="text-lg font-bold text-gray-800 flex items-center gap-2">
-              {currentFarmId ? <Edit2 size={18} className="text-yellow-500" /> : <Plus size={18} className="text-emerald-600" />}
-              {currentFarmId ? 'Edit Farm' : 'New Farm'}
-            </h2>
-            <p className="text-xs text-gray-400 mt-0.5">
-              {currentFarmId ? 'Update farm details below' : 'Fill in the details to register a new farm'}
-            </p>
-          </div>
-          <button onClick={closeDrawer} className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-gray-100 text-gray-400 hover:text-gray-600 transition-colors">
-            <X size={18} />
-          </button>
-        </div>
-
-        {/* Corps du drawer : formulaire + carte côte à côte si carte ouverte */}
-        <div className={`flex-1 overflow-hidden flex ${showMap ? 'flex-row' : 'flex-col'}`}>
-
-          {/* ── Formulaire ── */}
-          <form onSubmit={handleSubmit} className={`overflow-y-auto px-6 py-5 space-y-5 ${showMap ? 'w-96 flex-shrink-0 border-r border-gray-100' : 'flex-1'}`}>
-
-            {/* 1 — Identity */}
-            <div>
-              <p className="text-xs font-bold text-emerald-600 uppercase tracking-widest mb-3 flex items-center gap-2">
-                <span className="w-5 h-5 rounded-full bg-emerald-100 flex items-center justify-center text-xs font-bold">1</span>
-                Farm Identity
-              </p>
-              <div className="space-y-4">
-                <Field label="Farm Name" required error={formErrors.name}>
-                  <input type="text" placeholder="e.g. Namanya Farm" value={formData.name}
-                    onChange={e => setFormData({ ...formData, name: e.target.value })} className={inputCls(formErrors.name)} />
-                </Field>
-                <Field label="National ID (NIN)" required error={formErrors.cin}>
-                  <input type="text" placeholder="e.g. CM1234567890" value={formData.cin}
-                    onChange={e => setFormData({ ...formData, cin: e.target.value })} className={inputCls(formErrors.cin)} />
-                </Field>
-
-                {/* ★ NOUVEAU — Government-issued ID (optionnel, distinct du farm_id interne et du CIN) */}
-                <Field label="Government-issued ID (optional)">
-                  <input
-                    type="text"
-                    placeholder="e.g. GOV-2026-000123"
-                    value={formData.government_id}
-                    onChange={e => setFormData({ ...formData, government_id: e.target.value })}
-                    className={inputCls(false)}
-                  />
-                  <p className="text-xs text-gray-400">
-                    Official ID assigned by the relevant authority — used for external system integration.
-                  </p>
-                </Field>
-
-                <Field label="Gender" required error={formErrors.gender}>
-                  <select value={formData.gender} onChange={e => setFormData({ ...formData, gender: e.target.value })} className={selectCls(formErrors.gender)}>
-                    <option value="">Select gender</option>
-                    <option value="Male">Male</option>
-                    <option value="Female">Female</option>
-                  </select>
-                </Field>
-              </div>
-            </div>
-            <div className="border-t border-gray-100" />
-
-            {/* 2 — Location */}
-            <div>
-              <p className="text-xs font-bold text-emerald-600 uppercase tracking-widest mb-3 flex items-center gap-2">
-                <span className="w-5 h-5 rounded-full bg-emerald-100 flex items-center justify-center text-xs font-bold">2</span>
-                Location
-              </p>
-              <div className="space-y-4">
-                <Field label="Destination Country" required error={formErrors.subcounty}>
-                  <select value={formData.subcounty} onChange={e => setFormData({ ...formData, subcounty: e.target.value })} className={selectCls(formErrors.subcounty)}>
-                    <option value="">Select country</option>
-                    {countriesList.map(c => <option key={c.nom_en_gb} value={c.nom_en_gb}>{c.nom_en_gb} / {c.nom_fr_fr}</option>)}
-                  </select>
-                </Field>
-                <Field label="District" required error={formErrors.district_id}>
-                  <select value={formData.district_id} onChange={e => setFormData({ ...formData, district_id: e.target.value })} className={selectCls(formErrors.district_id)}>
-                    <option value="">Select district</option>
-                    {districts.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
-                  </select>
-                </Field>
-
-                {/* Geolocation + bouton carte ─────────────────────────────── */}
-                <Field label="Geolocation" required error={formErrors.geolocation}>
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      placeholder="latitude, longitude  →  0.3136, 32.5811"
-                      value={formData.geolocation}
-                      onChange={e => setFormData({ ...formData, geolocation: e.target.value })}
-                      className={`${inputCls(formErrors.geolocation)} flex-1`}
-                    />
-                    {/* ── Bouton toggle carte ── */}
-                    <button
-                      type="button"
-                      onClick={() => setShowMap(v => !v)}
-                      title={showMap ? 'Close map' : 'Draw polygon on map'}
-                      className={`flex-shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-xl border text-sm font-semibold transition-all
-                        ${showMap
-                          ? 'bg-emerald-600 border-emerald-600 text-white shadow-sm'
-                          : 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100'
-                        }`}
-                    >
-                      <MapPin size={15} />
-                      {showMap ? <ChevronDown size={14} /> : <ChevronUp size={14} />}
-                    </button>
-                  </div>
-
-                  {/* Indicateur polygone dessiné */}
-                  {drawnPolygon && (
-                    <div className="flex items-center gap-2 text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2 mt-1">
-                      <Check size={13} className="text-emerald-600" />
-                      Polygon drawn —{' '}
-                      {drawnPolygon.geometry.coordinates[0].length - 1} vertices ·{' '}
-                      {(turf.area(drawnPolygon) / 10000).toFixed(2)} ha
-                    </div>
-                  )}
-
-                  <p className="text-xs text-gray-400">
-                    Saisie manuelle <code className="bg-gray-100 px-1 rounded text-gray-600">lat, lon</code> ou utilisez le bouton{' '}
-                    <MapPin size={11} className="inline" /> pour dessiner.
-                  </p>
-                </Field>
-              </div>
-            </div>
-            <div className="border-t border-gray-100" />
-
-            {/* 3 — Group & Contact */}
-            <div>
-              <p className="text-xs font-bold text-emerald-600 uppercase tracking-widest mb-3 flex items-center gap-2">
-                <span className="w-5 h-5 rounded-full bg-emerald-100 flex items-center justify-center text-xs font-bold">3</span>
-                Group & Contact
-              </p>
-              <div className="space-y-4">
-                <Field label="Farmer Group" required error={formErrors.farmergroup_id}>
-                  <select value={formData.farmergroup_id} onChange={e => setFormData({ ...formData, farmergroup_id: e.target.value })} className={selectCls(formErrors.farmergroup_id)}>
-                    <option value="">Select group</option>
-                    {farmerGroups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
-                  </select>
-                </Field>
-                <div className="grid grid-cols-2 gap-3">
-                  <Field label="Phone 1">
-                    <input type="tel" placeholder="+256…" value={formData.phonenumber1}
-                      onChange={e => setFormData({ ...formData, phonenumber1: e.target.value })} className={inputCls(false)} />
-                  </Field>
-                  <Field label="Phone 2">
-                    <input type="tel" placeholder="+256…" value={formData.phonenumber2}
-                      onChange={e => setFormData({ ...formData, phonenumber2: e.target.value })} className={inputCls(false)} />
-                  </Field>
-                </div>
-              </div>
-            </div>
-            <div className="h-4" />
-          </form>
-
-          {/* ── Carte intégrée (visible uniquement si showMap) ── */}
-          {showMap && (
-            <div className="flex-1 overflow-hidden flex flex-col">
-              {/* En-tête de la zone carte */}
-              <div className="flex items-center justify-between px-4 py-3 bg-gray-50 border-b border-gray-100 flex-shrink-0">
-                <div className="flex items-center gap-2 text-sm font-semibold text-gray-700">
-                  <MapPin size={15} className="text-emerald-600" />
-                  Draw Farm Polygon
-                </div>
-                <div className="text-xs text-gray-400">
-                  {drawnPolygon
-                    ? `✅ Polygon ready — centroid auto-filled in geolocation`
-                    : 'Draw or use point mode to define the farm boundary'}
-                </div>
-              </div>
-
-              {/* PolygonDrawer occupe tout l'espace restant */}
-              <div className="flex-1 overflow-hidden">
-                <PolygonDrawer
-                  onChange={handlePolygonChange}
-                  fullscreen={false}
-                />
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Footer du drawer */}
-        <div className="flex-shrink-0 px-6 py-4 border-t border-gray-100 bg-white flex gap-3">
-          <button type="button" onClick={closeDrawer}
-            className="flex-1 px-4 py-2.5 rounded-xl border border-gray-200 text-gray-600 hover:bg-gray-50 text-sm font-medium transition-colors">
-            Cancel
-          </button>
-          <button onClick={handleSubmit} disabled={submitting}
-            className={`flex-1 px-4 py-2.5 rounded-xl text-white text-sm font-semibold transition-all flex items-center justify-center gap-2
-              ${submitting ? 'bg-emerald-400 cursor-not-allowed' : 'bg-emerald-600 hover:bg-emerald-700 shadow-sm'}`}>
-            {submitting
-              ? <><Loader2 size={15} className="animate-spin" /> Saving…</>
-              : <><Check size={15} /> {currentFarmId ? 'Update Farm' : 'Create Farm'}</>}
-          </button>
-        </div>
-      </div>
+      <FarmFormDrawer open={drawerOpen} farm={editingFarm} onClose={closeDrawer}
+        onSaved={() => fetchFarms(currentPage, search)} onBoundarySaved={() => fetchFarms(currentPage, search)}
+        countriesList={countriesList} districts={districts} farmerGroups={farmerGroups} />
     </div>
   );
 };
