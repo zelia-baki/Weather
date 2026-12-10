@@ -2,6 +2,7 @@ import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import StampWorkspace from './StampWorkspace';
+import { fakeToken } from '../../../test/setup';
 
 const STEPS = ['Farms', 'Product', 'Transaction', 'Store'];
 
@@ -14,7 +15,10 @@ const renderIt = (props = {}) => render(
   </MemoryRouter>,
 );
 
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+  localStorage.clear();
+  localStorage.setItem('token', fakeToken({ id: 1, is_admin: false, permissions: { qr: true } }));
+});
 
 describe('StampWorkspace (Digital Trace pages)', () => {
   it('shows the form, the receipt preview and the four stamp types', () => {
@@ -25,6 +29,14 @@ describe('StampWorkspace (Digital Trace pages)', () => {
     expect(nav.querySelectorAll('a')).toHaveLength(4);
     expect(screen.getByRole('link', { name: /Export/ })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: /Fertilizer/ })).toHaveAttribute('href', '/qrfertilizer');
+  });
+
+  it('lists only the stamp types the account may make', () => {
+    localStorage.setItem('token', fakeToken({ id: 1, is_admin: false, permissions: { qr: true, 'qr.export': false, 'qr.fertilizer': false } }));
+    renderIt({ type: 'produce' });
+    const nav = screen.getByRole('navigation', { name: 'Stamp type' });
+    expect(nav.querySelectorAll('a')).toHaveLength(2);
+    expect(screen.queryByRole('link', { name: /Export/ })).toBeNull();
   });
 
   it('lets you go back to a finished step only', () => {

@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useMemo, useRef } from "react";
+import { can } from "../Users/permissionsConfig";
 import { Link, useLocation } from "react-router-dom";
 import { jwtDecode } from "jwt-decode";
 import { MdManageAccounts, MdDashboard, MdHistory, MdOutlineWaterDrop,
@@ -70,13 +71,13 @@ const buildMenus = (isAdmin, role, permissions = {}, hasWbii = false) => {
     },
     {
       id: "digital", label: "Digital Trace", Icon: LuScanLine,
-      show: isAll,
+      show: isAll && can(permissions, "qr", isAdmin),
       items: [
-        { label: "Produce Stamps",             href: "/qrproduce",      Icon: FaQrcode },
-        { label: "Forest Conservation Stamps", href: "/qrconservation", Icon: FaTree },
-        { label: "Export Stamps",              href: "/qrexport",       Icon: LuScanLine },
-        { label: "Fertilizer Stamps",          href: "/qrfertilizer",   Icon: TbPlant2 },
-      ],
+        { label: "Produce Stamps",             href: "/qrproduce",      Icon: FaQrcode,   perm: "qr.produce" },
+        { label: "Forest Conservation Stamps", href: "/qrconservation", Icon: FaTree,     perm: "qr.conservation" },
+        { label: "Export Stamps",              href: "/qrexport",       Icon: LuScanLine, perm: "qr.export" },
+        { label: "Fertilizer Stamps",          href: "/qrfertilizer",   Icon: TbPlant2,   perm: "qr.fertilizer" },
+      ].filter((i) => can(permissions, i.perm, isAdmin)),
     },
     {
       id: "ecommerce", label: "E-commerce", Icon: BsShop,
@@ -108,12 +109,12 @@ const buildMenus = (isAdmin, role, permissions = {}, hasWbii = false) => {
       id: "weather", label: "Weather", Icon: FaCloudSun,
       show: isWeather,
       items: [
-        { label: "Map Weather",       href: "/weathermapfarm",    Icon: TbMap2 },
-        { label: "Weather History",   href: "/weatherhistory",    Icon: MdHistory },
+        ...(can(permissions, "weather_dashboard.map", isAdmin) ? [{ label: "Map Weather", href: "/weathermapfarm", Icon: TbMap2 }] : []),
+        ...(can(permissions, "weather_dashboard.history", isAdmin) ? [{ label: "Weather History", href: "/weatherhistory", Icon: MdHistory }] : []),
         { label: "HDD & CDD",         href: "/onemonth",          Icon: MdOutlineWbSunny },
         { label: "GDD for Pest",      href: "/graphpest",         Icon: TbChartBar },
         { label: "Planting Date",     href: "/plantingdate",      Icon: BsCalendarDate },
-        ...(weatherPerms.weather_dashboard ? [
+        ...(can(permissions, "weather_dashboard.alerts", isAdmin) ? [
           { label: "Anomaly Alert",   href: "/weatherdas",        Icon: MdOutlineWarningAmber },
           { label: "Alert Messaging", href: "/alertmessage",      Icon: MdOutlineSms },
         ] : []),

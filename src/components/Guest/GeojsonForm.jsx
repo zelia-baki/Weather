@@ -8,7 +8,7 @@ const GeoJsonForm = () => {
   const handleAddCoordinate = () => {
     const { lng, lat } = newCoordinate;
     if (!lng || !lat) {
-      setNotification({ type: "error", message: "Veuillez entrer des coordonnées valides." });
+      setNotification({ type: "error", message: "Enter valid coordinates." });
       return;
     }
 
@@ -34,7 +34,7 @@ const GeoJsonForm = () => {
 
   const handleExportGeoJSON = () => {
     if (coordinates.length < 4) {
-      setNotification({ type: "error", message: "Ajoutez au moins 3 points pour former un polygone." });
+      setNotification({ type: "error", message: "Add at least 3 points to make a polygon." });
       return;
     }
 
@@ -56,12 +56,12 @@ const GeoJsonForm = () => {
     link.download = "polygon.geojson";
     link.click();
 
-    setNotification({ type: "success", message: "Fichier GeoJSON exporté !" });
+    setNotification({ type: "success", message: "GeoJSON file exported." });
   };
 
   return (
     <div className="p-6 max-w-md mx-auto bg-white shadow-md rounded-md">
-      <h2 className="text-xl font-bold mb-4">Créer un GeoJSON</h2>
+      <h2 className="text-xl font-bold mb-4">Create a GeoJSON</h2>
 
       {notification && (
         <div className={`mb-4 p-2 rounded ${notification.type === "success" ? "bg-green-200" : "bg-red-200"}`}>
@@ -93,7 +93,7 @@ const GeoJsonForm = () => {
         onClick={handleAddCoordinate}
         className="bg-blue-600 text-white px-4 py-2 rounded-md w-full mb-2"
       >
-        Ajouter un point
+        Add a point
       </button>
 
       <button
@@ -104,7 +104,7 @@ const GeoJsonForm = () => {
       </button>
 
       {/* Liste des points ajoutés */}
-      <h3 className="mt-4 font-semibold">Points ajoutés :</h3>
+      <h3 className="mt-4 font-semibold">Points added:</h3>
       <ul className="list-disc pl-5">
         {coordinates.map((c, i) => (
           <li key={i}>

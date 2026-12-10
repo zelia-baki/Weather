@@ -20,7 +20,7 @@ const SoapResponseDisplay = ({ data, referenceNumber, verificationCode, showPrev
         }
     };
 
-    if (!data) return <p className="text-gray-500 italic">Aucune donnée affichée pour le moment.</p>;
+    if (!data) return <p className="text-gray-500 italic">Nothing to show yet.</p>;
 
     // ✅ Gestion sûre de l'erreur
     if (data.error) {

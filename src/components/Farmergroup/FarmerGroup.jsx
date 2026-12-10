@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
+import { canDo } from '../Users/permissionsConfig';
 import axiosInstance from '../../axiosInstance';
 import Swal from 'sweetalert2';
 import { jwtDecode } from 'jwt-decode';
@@ -108,6 +109,11 @@ const FarmerGroupManager = ({ embedded = false, onOpenGroup, onChanged } = {}) =
 
   // ── Admin : rattacher la coopérative (et ses fermes) à un autre compte ──
   const isAdmin = useMemo(getIsAdmin, []);
+  // Droits détaillés du module (réglés dans Users) ; le serveur les vérifie aussi
+  const allow = useMemo(() => ({
+    create: canDo('farmergroup.create'), edit: canDo('farmergroup.edit'),
+    delete: canDo('farmergroup.delete'), assign: isAdmin && canDo('farmergroup.assign'),
+  }), [isAdmin]);
   const [users, setUsers] = useState(null);
 
   const handleAssign = async (fg) => {
@@ -166,8 +172,8 @@ const FarmerGroupManager = ({ embedded = false, onOpenGroup, onChanged } = {}) =
   const handleSearchChange = (e) => { setSearch(e.target.value); setCurrentPage(1); };
 
   const groupMenu = (fg) => [
-    { icon: Edit2, label: 'Edit cooperative', onClick: () => openEdit(fg) },
-    { icon: Trash2, label: 'Delete cooperative', danger: true, onClick: () => handleDelete(fg.id, fg.name) },
+    ...(allow.edit ? [{ icon: Edit2, label: 'Edit cooperative', onClick: () => openEdit(fg) }] : []),
+    ...(allow.delete ? [{ icon: Trash2, label: 'Delete cooperative', danger: true, onClick: () => handleDelete(fg.id, fg.name) }] : []),
   ];
 
   return (
@@ -179,14 +185,14 @@ const FarmerGroupManager = ({ embedded = false, onOpenGroup, onChanged } = {}) =
               ? `${formatNumber(filtered.length)} result${filtered.length !== 1 ? 's' : ''} for "${search}"`
               : `${formatNumber(groups.length)} cooperatives (farmer groups)`}
           </p>
-          <Button icon={Plus} onClick={openCreate}>New cooperative</Button>
+          {allow.create && <Button icon={Plus} onClick={openCreate}>New cooperative</Button>}
         </div>
       ) : (
         <PageHeader icon={Users} eyebrow="Farm" title="Cooperatives"
           subtitle={search
             ? `${formatNumber(filtered.length)} result${filtered.length !== 1 ? 's' : ''} for "${search}"`
             : `${formatNumber(groups.length)} farmer groups registered`}
-          actions={<Button icon={Plus} onClick={openCreate}>New cooperative</Button>} />
+          actions={allow.create && <Button icon={Plus} onClick={openCreate}>New cooperative</Button>} />
       )}
 
       <div className="mb-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -211,7 +217,7 @@ const FarmerGroupManager = ({ embedded = false, onOpenGroup, onChanged } = {}) =
           title={search ? 'No cooperative matches your search' : 'No cooperatives yet'}
           text={search ? 'Try another name or account.' : 'Create your first cooperative, then assign farms to it.'}
           action={search ? <Button variant="secondary" onClick={() => { setSearch(''); setCurrentPage(1); }}>Clear search</Button>
-                         : <Button icon={Plus} onClick={openCreate}>New cooperative</Button>} />
+                         : allow.create ? <Button icon={Plus} onClick={openCreate}>New cooperative</Button> : null} />
       ) : (
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
           <table className="nk-table hidden md:table">
@@ -248,7 +254,7 @@ const FarmerGroupManager = ({ embedded = false, onOpenGroup, onChanged } = {}) =
                     <RowActions label={`More actions for ${fg.name}`}
                       primary={[
                         ...(onOpenGroup ? [{ icon: Sprout, label: 'Farms', onClick: () => onOpenGroup(fg) }] : []),
-                        ...(isAdmin ? [{ icon: UserCog, label: 'Assign', onClick: () => handleAssign(fg) }] : []),
+                        ...(allow.assign ? [{ icon: UserCog, label: 'Assign', onClick: () => handleAssign(fg) }] : []),
                       ]}
                       menu={groupMenu(fg)} />
                   </td>
@@ -272,7 +278,7 @@ const FarmerGroupManager = ({ embedded = false, onOpenGroup, onChanged } = {}) =
                   <RowActions label={`More actions for ${fg.name}`}
                     primary={[
                       ...(onOpenGroup ? [{ icon: Sprout, label: 'Farms', onClick: () => onOpenGroup(fg) }] : []),
-                      ...(isAdmin ? [{ icon: UserCog, label: 'Assign', onClick: () => handleAssign(fg) }] : []),
+                      ...(allow.assign ? [{ icon: UserCog, label: 'Assign', onClick: () => handleAssign(fg) }] : []),
                     ]}
                     menu={groupMenu(fg)} />
                 </div>

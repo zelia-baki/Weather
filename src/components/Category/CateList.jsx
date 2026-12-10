@@ -81,7 +81,7 @@ const ProduceCategoryManager = () => {
                                 <td className="border px-4 py-2">Example Name {id}</td>
                                 <td className="border px-4 py-2">Grade {id}</td>
                                 <td className="border px-4 py-2">Creator</td>
-                                <td className="border px-4 py-2">Modifier</td>
+                                <td className="border px-4 py-2">Edit</td>
                                 <td className="border px-4 py-2">
                                     <div className="relative">
                                         <button

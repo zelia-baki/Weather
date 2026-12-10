@@ -106,6 +106,7 @@ import QrTrace from './components/Qr/Page/QrTrace.jsx';
 // ─── Users ────────────────────────────────────────────────────────────────────
 import CreateUsers from './components/Users/CreateUsers.jsx';
 import UserManagement from './components/Users/UserManagement.jsx';
+import { can, permissionLabel } from './components/Users/permissionsConfig';
 import AgentExport from './components/Users/AgentExport.jsx';
 
 // ─── Misc ─────────────────────────────────────────────────────────────────────
@@ -203,7 +204,7 @@ const AccessDeniedScreen = ({ title, subtitle, details }) => (
             fontFamily: "'Epilogue', sans-serif",
           }}
         >
-          Retour
+          Back
         </button>
         <button
           onClick={() => window.location.href = '/home'}
@@ -214,7 +215,7 @@ const AccessDeniedScreen = ({ title, subtitle, details }) => (
             fontFamily: "'Epilogue', sans-serif",
           }}
         >
-          Accueil
+          Home
         </button>
       </div>
     </div>
@@ -227,16 +228,6 @@ const AccessDeniedScreen = ({ title, subtitle, details }) => (
 // requireWbii      : bool      → accès conditionnel au module WBII
 // requirePermission: string|null → clé de permission modulaire (JSON permissions)
 // =============================================================================
-const PERMISSION_LABELS = {
-  farmergroup: 'Farmer Group',
-  store: 'Store / Produits',
-  weather_dashboard: 'Weather Dashboard',
-  water_advisory: 'Water Advisory',
-  sentinel: 'Sentinel / NDVI',
-  reports: 'Rapports',
-  qr: 'Module QR Code',
-  eudr_dds: 'EUDR DDS Submission',
-};
 
 const UserTypeRoute = ({ children, allowedRoles, requireWbii = false, requirePermission = null }) => {
   const token = localStorage.getItem('token');
@@ -261,12 +252,12 @@ const UserTypeRoute = ({ children, allowedRoles, requireWbii = false, requirePer
     }
 
     // ── Cas permission modulaire ──────────────────────────────────────────────
-    if (requirePermission && !isAdmin && !permissions[requirePermission]) {
+    if (requirePermission && !can(permissions, requirePermission, isAdmin)) {
       return (
         <AccessDeniedScreen
-          title="Module non activé"
-          subtitle={`Le module « ${PERMISSION_LABELS[requirePermission] ?? requirePermission} » n'est pas activé sur votre compte.`}
-          details="Contactez votre administrateur pour obtenir l'accès."
+          title="Not enabled"
+          subtitle={`“${permissionLabel(requirePermission)}” is not enabled on your account.`}
+          details="Ask your administrator for access."
         />
       );
     }
@@ -279,9 +270,9 @@ const UserTypeRoute = ({ children, allowedRoles, requireWbii = false, requirePer
 
     return (
       <AccessDeniedScreen
-        title="Accès Réservé"
-        subtitle={`Fonctionnalité réservée aux rôles : ${allowedRoles.join(', ')}`}
-        details={`Votre rôle : ${userType || 'Non défini'}`}
+        title="Restricted access"
+        subtitle={`This page is for: ${allowedRoles.join(', ')}`}
+        details={`Your role: ${userType || 'not set'}`}
       />
     );
   } catch {
@@ -319,10 +310,10 @@ const ROLES = {
 const layoutRoutes = [
   // ── Weather ──────────────────────────────────────────────────────────────
   { path: '/wateradvisory', component: <WaterAdvisory />, roles: ROLES.WEATHER, permission: 'water_advisory' },
-  { path: '/weathermapfarm', component: <WeathearMapFarm />, roles: ROLES.WEATHER, permission: 'weather_dashboard' },
-  { path: '/weatherhistory', component: <WeatherHistory />, roles: ROLES.WEATHER, permission: 'weather_dashboard' },
-  { path: '/weatherdas', component: <WeatherDashboard />, roles: ROLES.WEATHER, permission: 'weather_dashboard' },
-  { path: '/weatherandsolar', component: <WeatherAndSolar />, roles: ROLES.WEATHER, permission: 'weather_dashboard' },
+  { path: '/weathermapfarm', component: <WeathearMapFarm />, roles: ROLES.WEATHER, permission: 'weather_dashboard.map' },
+  { path: '/weatherhistory', component: <WeatherHistory />, roles: ROLES.WEATHER, permission: 'weather_dashboard.history' },
+  { path: '/weatherdas', component: <WeatherDashboard />, roles: ROLES.WEATHER, permission: 'weather_dashboard.alerts' },
+  { path: '/weatherandsolar', component: <WeatherAndSolar />, roles: ROLES.WEATHER, permission: 'weather_dashboard.solar' },
 
   // ── Farm ─────────────────────────────────────────────────────────────────
   { path: '/farmmanager', component: <FarmManager />, roles: ROLES.FARM },
@@ -347,8 +338,8 @@ const layoutRoutes = [
   { path: '/forestpoint', component: <ForestPoint />, roles: ROLES.FOREST },
   { path: '/foresttree', component: <ForestTree />, roles: ROLES.FOREST },
   { path: '/treemanager', component: <TreeManagement />, roles: ROLES.FOREST },
-  { path: '/reportforest', component: <ForestReport />, roles: ROLES.FOREST, permission: 'reports' },
-  { path: '/reportcarbonforest', component: <CarbonReportForest />, roles: ROLES.FOREST, permission: 'reports' },
+  { path: '/reportforest', component: <ForestReport />, roles: ROLES.FOREST, permission: 'reports.forest' },
+  { path: '/reportcarbonforest', component: <CarbonReportForest />, roles: ROLES.FOREST, permission: 'reports.carbon' },
 
   // ── Shared ───────────────────────────────────────────────────────────────
   { path: '/graph', component: <Graph />, roles: ROLES.ALL },
@@ -371,15 +362,15 @@ const layoutRoutes = [
 
   // QR
   { path: '/qr', component: <QR />, roles: ROLES.ALL, permission: 'qr' },
-  { path: '/qrproduce', component: <Produce />, roles: ROLES.ALL, permission: 'qr' },
-  { path: '/qrconservation', component: <Conservation />, roles: ROLES.ALL, permission: 'qr' },
-  { path: '/qrfertilizer', component: <Fertilizer />, roles: ROLES.ALL, permission: 'qr' },
-  { path: '/qrexport', component: <Export />, roles: ROLES.ALL, permission: 'qr' },
-  { path: '/qrdashboard', component: <QrDashboard />, roles: ROLES.ALL, permission: 'qr' },
+  { path: '/qrproduce', component: <Produce />, roles: ROLES.ALL, permission: 'qr.produce' },
+  { path: '/qrconservation', component: <Conservation />, roles: ROLES.ALL, permission: 'qr.conservation' },
+  { path: '/qrfertilizer', component: <Fertilizer />, roles: ROLES.ALL, permission: 'qr.fertilizer' },
+  { path: '/qrexport', component: <Export />, roles: ROLES.ALL, permission: 'qr.export' },
+  { path: '/qrdashboard', component: <QrDashboard />, roles: ROLES.ALL, permission: 'qr.dashboard' },
 
   // Reports
-  { path: '/reportfarmer', component: <FarmReport />, roles: ROLES.ALL, permission: 'reports' },
-  { path: '/reportcarbon', component: <CarbonReport />, roles: ROLES.ALL, permission: 'reports' },
+  { path: '/reportfarmer', component: <FarmReport />, roles: ROLES.ALL, permission: 'reports.farm' },
+  { path: '/reportcarbon', component: <CarbonReport />, roles: ROLES.ALL, permission: 'reports.carbon' },
 
   // Sentinel
   { path: '/sentinel/farm/:farmId', component: <SentinelDashboard entityType="farm" />, roles: ROLES.FARM, permission: 'sentinel' },

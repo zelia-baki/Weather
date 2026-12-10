@@ -51,7 +51,7 @@ const QrDashboard = () => {
       if (res.data.scope !== currentScope) setScope(res.data.scope);
     } catch (err) {
       console.error(err);
-      setError("Impossible de charger les statistiques QR.");
+      setError("Could not load the QR statistics.");
     } finally {
       setLoading(false);
     }
@@ -117,7 +117,7 @@ const QrDashboard = () => {
               QR Code Dashboard
             </h1>
             <p className="text-gray-500 mt-1">
-              Suivi des codes QR générés (produce, conservation, export, fertilizer).
+              Tracking of the QR codes generated (produce, conservation, export, fertilizer).
             </p>
           </div>
 
@@ -130,7 +130,7 @@ const QrDashboard = () => {
                     scope === "mine" ? "bg-teal-600 text-white" : "text-gray-500 hover:text-teal-700"
                   }`}
                 >
-                  Mes QR
+                  My QR codes
                 </button>
                 <button
                   onClick={() => setScope("all")}
@@ -138,7 +138,7 @@ const QrDashboard = () => {
                     scope === "all" ? "bg-teal-600 text-white" : "text-gray-500 hover:text-teal-700"
                   }`}
                 >
-                  <Users size={14} /> Tous les utilisateurs
+                  <Users size={14} /> All users
                 </button>
               </div>
             )}
@@ -146,7 +146,7 @@ const QrDashboard = () => {
               onClick={() => fetchDashboard(scope)}
               disabled={loading}
               className="bg-white shadow rounded-lg p-2.5 text-teal-600 hover:bg-teal-50 disabled:opacity-50 transition-colors"
-              title="Rafraîchir"
+              title="Refresh"
             >
               <RefreshCw size={18} className={loading ? "animate-spin" : ""} />
             </button>
@@ -172,25 +172,25 @@ const QrDashboard = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
               <StatCard
                 icon={QrCode}
-                label="QR codes générés"
+                label="QR codes generated"
                 value={data.total_count}
-                sub={scope === "all" ? "Tous les utilisateurs" : "Vos QR uniquement"}
+                sub={scope === "all" ? "All users" : "Your QR codes only"}
               />
               <StatCard
                 icon={Layers}
-                label="Lots distincts"
+                label="Distinct batches"
                 value={data.distinct_lots}
-                sub="Regroupés par description"
+                sub="Grouped by description"
               />
               <StatCard
                 icon={Package}
-                label="Types de QR"
+                label="QR types"
                 value={availableTypes.length}
                 sub={availableTypes.join(", ") || "—"}
               />
               <StatCard
                 icon={Package}
-                label="Type le plus utilisé"
+                label="Most used type"
                 value={
                   byTypeChartData.length
                     ? byTypeChartData.reduce((a, b) => (b.value > a.value ? b : a)).name
@@ -207,9 +207,9 @@ const QrDashboard = () => {
             {/* Charts */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
               <div className="bg-white rounded-xl shadow-lg p-6">
-                <h3 className="text-lg font-semibold text-teal-700 mb-4">Répartition par type</h3>
+                <h3 className="text-lg font-semibold text-teal-700 mb-4">By type</h3>
                 {byTypeChartData.length === 0 ? (
-                  <p className="text-gray-400 text-sm py-10 text-center">Aucune donnée pour le moment.</p>
+                  <p className="text-gray-400 text-sm py-10 text-center">No data yet.</p>
                 ) : (
                   <ResponsiveContainer width="100%" height={280}>
                     <PieChart>
@@ -234,9 +234,9 @@ const QrDashboard = () => {
               </div>
 
               <div className="bg-white rounded-xl shadow-lg p-6">
-                <h3 className="text-lg font-semibold text-teal-700 mb-4">Top 10 des lots (par description)</h3>
+                <h3 className="text-lg font-semibold text-teal-700 mb-4">Top 10 batches (by description)</h3>
                 {topLotsChartData.length === 0 ? (
-                  <p className="text-gray-400 text-sm py-10 text-center">Aucun lot pour le moment.</p>
+                  <p className="text-gray-400 text-sm py-10 text-center">No batches yet.</p>
                 ) : (
                   <ResponsiveContainer width="100%" height={280}>
                     <BarChart data={topLotsChartData} layout="vertical" margin={{ left: 20 }}>
@@ -257,7 +257,7 @@ const QrDashboard = () => {
                 onClick={() => setLotOpen((o) => !o)}
                 className="w-full flex items-center justify-between text-left"
               >
-                <h3 className="text-lg font-semibold text-teal-700">Rechercher un lot précis</h3>
+                <h3 className="text-lg font-semibold text-teal-700">Find a batch</h3>
                 {lotOpen ? <ChevronUp size={20} className="text-gray-400" /> : <ChevronDown size={20} className="text-gray-400" />}
               </button>
 
@@ -268,7 +268,7 @@ const QrDashboard = () => {
                       type="text"
                       value={lotQuery}
                       onChange={(e) => setLotQuery(e.target.value)}
-                      placeholder="Description exacte du lot (ex: Digital receipt for produce transaction.)"
+                      placeholder="Exact batch description (e.g. Digital receipt for produce transaction.)"
                       className="flex-1 border-2 border-gray-200 rounded-lg px-4 py-2.5 text-sm
                                  focus:outline-none focus:ring-2 focus:ring-teal-400 focus:border-teal-400"
                     />
@@ -277,7 +277,7 @@ const QrDashboard = () => {
                       className="bg-teal-600 text-white px-5 py-2.5 rounded-lg font-medium
                                  hover:bg-teal-700 transition-colors flex items-center gap-2"
                     >
-                      <Search size={16} /> Chercher
+                      <Search size={16} /> Search
                     </button>
                   </form>
 
@@ -289,7 +289,7 @@ const QrDashboard = () => {
 
                   {!lotLoading && lotResults && lotResults.length === 0 && (
                     <p className="text-gray-400 text-sm text-center py-6">
-                      Aucun QR trouvé pour cette description.
+                      No QR code found for this description.
                     </p>
                   )}
 
@@ -300,7 +300,7 @@ const QrDashboard = () => {
                           <tr className="text-left text-gray-400 text-xs uppercase border-b">
                             <th className="pb-2">Batch #</th>
                             <th className="pb-2">Hash</th>
-                            <th className="pb-2">Créé le</th>
+                            <th className="pb-2">Created</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -325,7 +325,7 @@ const QrDashboard = () => {
             <div className="bg-white rounded-xl shadow-lg p-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
                 <h3 className="text-lg font-semibold text-teal-700">
-                  QR récents {scope === "all" ? "(tous utilisateurs)" : ""}
+                  Recent QR codes {scope === "all" ? "(all users)" : ""}
                 </h3>
                 <div className="flex gap-2">
                   <div className="relative">
@@ -334,7 +334,7 @@ const QrDashboard = () => {
                       type="text"
                       value={search}
                       onChange={(e) => setSearch(e.target.value)}
-                      placeholder="Rechercher (lot, hash)…"
+                      placeholder="Search (batch, hash)…"
                       className="pl-9 pr-3 py-2 border-2 border-gray-200 rounded-lg text-sm
                                  focus:outline-none focus:ring-2 focus:ring-teal-400 focus:border-teal-400"
                     />
@@ -345,7 +345,7 @@ const QrDashboard = () => {
                     className="border-2 border-gray-200 rounded-lg text-sm px-3 py-2
                                focus:outline-none focus:ring-2 focus:ring-teal-400"
                   >
-                    <option value="">Tous les types</option>
+                    <option value="">All types</option>
                     {availableTypes.map((t) => (
                       <option key={t} value={t}>{t}</option>
                     ))}
@@ -356,7 +356,7 @@ const QrDashboard = () => {
               {filteredRecent.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-12 text-gray-400">
                   <Inbox size={32} className="mb-2" />
-                  <p className="text-sm">Aucun QR ne correspond à ces critères.</p>
+                  <p className="text-sm">No QR code matches these filters.</p>
                 </div>
               ) : (
                 <div className="overflow-x-auto">
@@ -364,10 +364,10 @@ const QrDashboard = () => {
                     <thead>
                       <tr className="text-left text-gray-400 text-xs uppercase border-b">
                         <th className="pb-2">Type</th>
-                        <th className="pb-2">Lot / Description</th>
+                        <th className="pb-2">Batch / Description</th>
                         <th className="pb-2">Batch #</th>
-                        {scope === "all" && <th className="pb-2">Créé par</th>}
-                        <th className="pb-2">Créé le</th>
+                        {scope === "all" && <th className="pb-2">Created by</th>}
+                        <th className="pb-2">Created</th>
                         <th className="pb-2">Hash</th>
                       </tr>
                     </thead>

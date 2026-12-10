@@ -320,8 +320,8 @@ const FarmFormDrawer = ({ open, farm = null, onClose, onSaved, onBoundarySaved, 
                   )}
 
                   <p className="text-xs text-gray-400">
-                    Saisie manuelle <code className="bg-gray-100 px-1 rounded text-gray-600">lat, lon</code> ou utilisez le bouton{' '}
-                    <MapPin size={11} className="inline" /> pour dessiner.
+                    Type <code className="bg-gray-100 px-1 rounded text-gray-600">lat, lon</code> or use the{' '}
+                    <MapPin size={11} className="inline" /> button to draw the farm.
                   </p>
                 </Field>
               </div>

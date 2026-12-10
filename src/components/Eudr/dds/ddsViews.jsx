@@ -115,12 +115,12 @@ export const HistoryView = ({ rows, loading, error, busyId, onRefreshList, onChe
                   <RowActions label={`Actions for ${r.internal_reference_number}`}
                     primary={[
                       { icon: RefreshCw, label: 'Check in TRACES', onClick: () => onCheck(r) },
-                      { icon: PencilLine, label: 'Amend', onClick: () => onAmend(r) },
+                      ...(onAmend ? [{ icon: PencilLine, label: 'Amend', onClick: () => onAmend(r) }] : []),
                     ]}
                     menu={[
-                      { icon: FilePlus2, label: 'Duplicate as a new statement', onClick: () => onDuplicate(r) },
+                      ...(onDuplicate ? [{ icon: FilePlus2, label: 'Duplicate as a new statement', onClick: () => onDuplicate(r) }] : []),
                       ...(r.reference_number && r.verification_code ? [{ icon: Eye, label: 'Verify (reference + code)', onClick: () => onVerify(r) }] : []),
-                      { icon: Trash2, label: 'Retract from TRACES', danger: true, onClick: () => onRetract(r) },
+                      ...(onRetract ? [{ icon: Trash2, label: 'Retract from TRACES', danger: true, onClick: () => onRetract(r) }] : []),
                     ]} />
                 </div>
                 <dl className="mt-3 grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2 xl:grid-cols-4">
@@ -454,10 +454,10 @@ export const StatementDetails = ({ row, response, onClearResponse, busy, onCheck
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
           <Button variant="secondary" icon={RefreshCw} onClick={() => onCheck(row)} disabled={busy}>Check in TRACES</Button>
-          <Button variant="secondary" icon={PencilLine} onClick={() => onAmend(row)}>Amend</Button>
-          <Button variant="secondary" icon={FilePlus2} onClick={() => onDuplicate(row)}>Duplicate</Button>
+          {onAmend && <Button variant="secondary" icon={PencilLine} onClick={() => onAmend(row)}>Amend</Button>}
+          {onDuplicate && <Button variant="secondary" icon={FilePlus2} onClick={() => onDuplicate(row)}>Duplicate</Button>}
           {row.reference_number && row.verification_code && <Button variant="secondary" icon={Eye} onClick={() => onVerify(row)}>Verify</Button>}
-          <Button variant="secondary" icon={Trash2} onClick={() => onRetract(row)} className="!text-red-700">Retract</Button>
+          {onRetract && <Button variant="secondary" icon={Trash2} onClick={() => onRetract(row)} className="!text-red-700">Retract</Button>}
         </div>
       </div>
       {responseCard}
