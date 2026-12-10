@@ -7,7 +7,7 @@ import {
   LayoutGrid, Rows3, Wheat, Award, FileCheck2, Droplets, Leaf, ChevronRight, ChevronDown, Keyboard,
   PanelLeftClose, PanelLeftOpen, PanelRightOpen, Tags, Wrench,
 } from 'lucide-react';
-import { PageHeader, Button, SearchField, EmptyState, RowActions, Pagination, formatNumber } from '../ui/nk';
+import { PageHeader, Button, SearchField, EmptyState, RowActions, Pagination, formatNumber, Section } from '../ui/nk';
 import { CropProperties, TABS } from './cropProperties';
 import { VarietiesView, GradesView, HSCodesView, KcView, IrrigationView } from './cropViews';
 
@@ -19,22 +19,6 @@ const SECTIONS_KEY = 'nk_crop_sections';     // sections dépliées
 const readJSON = (k, fallback) => { try { return JSON.parse(localStorage.getItem(k)) ?? fallback; } catch { return fallback; } };
 
 /** Section dépliable de la colonne gauche (en-tête = bouton, état mémorisé). */
-const Section = ({ id, title, icon: Icon, badge, open, onToggle, children }) => (
-  <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
-    <h2>
-      <button type="button" id={`${id}-header`} aria-expanded={open} aria-controls={`${id}-panel`} onClick={onToggle}
-        className="flex w-full items-center gap-2.5 rounded-2xl px-4 py-3 text-left text-sm font-bold text-slate-900 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600">
-        <Icon aria-hidden="true" size={16} className="text-emerald-700" />
-        <span className="flex-1">{title}</span>
-        {badge}
-        <ChevronDown aria-hidden="true" size={16} className={`text-slate-400 transition-transform duration-200 motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} />
-      </button>
-    </h2>
-    <div id={`${id}-panel`} role="region" aria-labelledby={`${id}-header`} hidden={!open} className="border-t border-slate-100 p-2">
-      {children}
-    </div>
-  </div>
-);
 
 const fieldCls = (err) =>
   `w-full h-10 rounded-xl border bg-white px-3 text-sm text-slate-900 placeholder-slate-400 outline-none transition-colors

@@ -488,13 +488,13 @@ const WBIIDashboard = () => {
   <div className="min-h-screen bg-gradient-to-br from-indigo-50 via-purple-50 to-pink-50 flex items-center justify-center p-8">
     <div className="bg-white rounded-3xl shadow-lg border border-red-100 p-12 max-w-md w-full text-center">
       <AlertTriangle className="w-16 h-16 text-red-500 mx-auto mb-4" />
-      <h2 className="text-2xl font-bold text-gray-900 mb-2">Accès Refusé</h2>
+      <h2 className="text-2xl font-bold text-gray-900 mb-2">Access denied</h2>
       <p className="text-gray-600">{error}</p>
       <button
         onClick={() => window.history.back()}
         className="mt-6 px-6 py-2.5 bg-red-100 hover:bg-red-200 text-red-700 rounded-xl font-medium transition-all"
       >
-        Retour
+        Back
       </button>
     </div>
   </div>

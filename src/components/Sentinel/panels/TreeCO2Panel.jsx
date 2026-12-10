@@ -86,7 +86,7 @@ export default function TreeCO2Panel({ entityId, entityType = "forest" }) {
       </div>
 
       <div className="p-6">
-        {loading && <p className="text-slate-500 text-sm">Chargement…</p>}
+        {loading && <p className="text-slate-500 text-sm">Loading…</p>}
         {error && <p className="text-orange-700 text-sm">{error}</p>}
 
         {report && !error && (

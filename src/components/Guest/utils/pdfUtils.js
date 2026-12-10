@@ -14,7 +14,7 @@ export const waitForElementReady = (ref, maxAttempts = 60, delay = 500) => {
         if (attempts < maxAttempts) {
           setTimeout(check, delay);
         } else {
-          reject(new Error("⏳ L'élément HTML du rapport n'est toujours pas prêt après 30 secondes."));
+          reject(new Error("The report is still not ready after 30 seconds."));
         }
       }
     };
@@ -86,7 +86,7 @@ export const requestPdfFromRef = (ref, filename = 'report.pdf') => {
 
 export const downloadPDF = async (ref, filename = 'report.pdf') => {
   if (!ref?.current) {
-    alert('❌ Élément HTML introuvable');
+    alert('The report could not be found on the page.');
     return;
   }
   try {
@@ -102,7 +102,7 @@ export const downloadPDF = async (ref, filename = 'report.pdf') => {
     console.log('✅ PDF téléchargé avec succès');
   } catch (error) {
     console.error('❌ Erreur lors du téléchargement du PDF :', error);
-    alert('Une erreur est survenue lors de la génération du PDF.');
+    alert('Something went wrong while creating the PDF.');
   }
 };
 

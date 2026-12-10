@@ -1,7 +1,7 @@
 export const featuresConfig = {
   reporteudrguest: {
     name: "Rapport EUDR",
-    description: "Analyse de conformité réglementaire européenne",
+    description: "EU regulatory compliance analysis",
     price: 5000,
     currency: "MGA",
     color: "bg-green-600",
@@ -9,7 +9,7 @@ export const featuresConfig = {
   },
   reportcarbonguest: {
     name: "Rapport Carbone",
-    description: "Estimation des stocks de carbone",
+    description: "Carbon stock estimate",
     price: 3000,
     currency: "MGA",
     color: "bg-blue-600",

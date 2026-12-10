@@ -2,6 +2,7 @@
 // sur le modèle des pages Crops et Farms : la page tient dans l'écran (dès 1024 px),
 // le panneau gauche (types de tampons + étapes) et l'aperçu du reçu à droite se replient en icônes,
 // le formulaire défile seul au milieu.
+import { canDo } from '../../Users/permissionsConfig';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -68,6 +69,9 @@ const StampWorkspace = ({
     return () => window.removeEventListener('keydown', onKey);
   }, [setPanel, setSide]);
 
+  // Types de tampons : seulement ceux permis à ce compte (droits détaillés du module QR)
+  const shownNav = navItems === STAMP_TYPES ? STAMP_TYPES.filter((t) => canDo(`qr.${t.key}`)) : navItems;
+
   const cols = panel === 'rail'
     ? (side === 'rail' ? 'lg:grid-cols-[60px_minmax(0,1fr)_60px]' : 'lg:grid-cols-[60px_minmax(0,1fr)_380px] xl:grid-cols-[60px_minmax(0,1fr)_460px]')
     : (side === 'rail' ? 'lg:grid-cols-[220px_minmax(0,1fr)_60px] xl:grid-cols-[250px_minmax(0,1fr)_60px]' : 'lg:grid-cols-[220px_minmax(0,1fr)_380px] xl:grid-cols-[250px_minmax(0,1fr)_460px]');
@@ -90,7 +94,7 @@ const StampWorkspace = ({
               <button type="button" className={railBtn} aria-label="Show the panel" title="Show the panel ( [ )" onClick={() => setPanel('open')}>
                 <PanelLeftOpen aria-hidden="true" size={18} />
               </button>
-              {navItems.map((item) => (
+              {shownNav.map((item) => (
                 <NavEntry key={item.key} item={item} aria-label={item.label} title={item.label} aria-current={item.key === type ? 'page' : undefined}
                   className={`${railBtn} ${item.key === type ? 'bg-emerald-50 text-emerald-800' : ''}`}>
                   <item.Icon aria-hidden="true" size={18} />
@@ -113,7 +117,7 @@ const StampWorkspace = ({
                 <NavIcon aria-hidden="true" size={15} className="text-emerald-700" /> {navTitle}
               </h2>
               <nav aria-label={navTitle} className="space-y-0.5">
-                {navItems.map((item) => (
+                {shownNav.map((item) => (
                   <NavEntry key={item.key} item={item} aria-current={item.key === type ? 'page' : undefined}
                     className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
                       item.key === type ? 'bg-emerald-50 font-semibold text-emerald-900' : 'text-slate-700 hover:bg-slate-50 hover:text-slate-900'}`}>

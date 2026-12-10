@@ -9,6 +9,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import Swal from 'sweetalert2';
 import { jwtDecode } from 'jwt-decode';
+import { canDo } from '../Users/permissionsConfig';
 import {
   FileText, FilePlus2, History, Search, ShieldCheck, Globe2, Send, RefreshCw, Upload, X, Plus,
   Loader2, AlertTriangle, CheckCircle2, Layers, MapPin, PencilLine, Lock, ListChecks, FileJson,
@@ -37,9 +38,18 @@ const card = 'rounded-2xl border border-slate-200 bg-white p-5 shadow-sm';
 const EUDRManager = () => {
   const [params, setParams] = useSearchParams();
   const [isAdmin] = useState(isAdminToken);
-  const VIEWS = ['new', 'history', 'lookup', 'verify', ...(isAdmin ? ['connection'] : [])];
-  const view = VIEWS.includes(params.get('view')) ? params.get('view') : 'new';
-  const setView = (v) => setParams(v === 'new' ? {} : { view: v }, { replace: true });
+  // Droits détaillés du module DDS (réglés dans Users) ; le serveur les vérifie aussi
+  const [allow] = useState(() => ({
+    view: canDo('eudr_dds.view'), submit: canDo('eudr_dds.submit'),
+    amend: canDo('eudr_dds.amend'), retract: canDo('eudr_dds.retract'),
+  }));
+  const VIEWS = [
+    ...(allow.submit || allow.amend ? ['new'] : []),
+    ...(allow.view ? ['history', 'lookup'] : []),
+    'verify', ...(isAdmin ? ['connection'] : []),
+  ];
+  const view = VIEWS.includes(params.get('view')) ? params.get('view') : VIEWS[0];
+  const setView = (v) => setParams(v === VIEWS[0] ? {} : { view: v }, { replace: true });
 
   // ── Formulaire ────────────────────────────────────────────────────────────
   const [form, setForm] = useState(EMPTY_FORM);
@@ -91,11 +101,12 @@ const EUDRManager = () => {
   }, []);
 
   const loadHistory = useCallback(() => {
+    if (!allow.view) { setHistory([]); return Promise.resolve(); }
     setHistoryError('');
     return axiosInstance.get('/api/eudr/')
       .then((r) => setHistory(r.data?.statements || []))
       .catch((e) => { setHistory([]); setHistoryError(`Could not load the statements (${e.response?.status || 'network'}).`); });
-  }, []);
+  }, [allow.view]);
   useEffect(() => { loadHistory(); }, [loadHistory]);
 
   // ── Champs ────────────────────────────────────────────────────────────────
@@ -264,10 +275,18 @@ const EUDRManager = () => {
   };
 
   // ── Disposition ───────────────────────────────────────────────────────────
+  // Actions sur un DDS : seulement celles permises (bouton absent sinon)
+  const rowActions = {
+    onAmend: allow.amend ? (r) => loadIntoForm(r, true) : undefined,
+    onDuplicate: allow.submit ? (r) => loadIntoForm(r, false) : undefined,
+    onRetract: allow.retract ? retract : undefined,
+  };
   const navItems = [
-    { key: 'new', label: amendId ? 'Amend statement' : 'New statement', Icon: amendId ? PencilLine : FilePlus2, onClick: () => setView('new') },
-    { key: 'history', label: 'My statements', Icon: History, onClick: () => setView('history'), badge: history?.length ?? undefined },
-    { key: 'lookup', label: 'Search TRACES', Icon: Search, onClick: () => setView('lookup') },
+    ...(VIEWS.includes('new') ? [{ key: 'new', label: amendId ? 'Amend statement' : 'New statement', Icon: amendId ? PencilLine : FilePlus2, onClick: () => setView('new') }] : []),
+    ...(allow.view ? [
+      { key: 'history', label: 'My statements', Icon: History, onClick: () => setView('history'), badge: history?.length ?? undefined },
+      { key: 'lookup', label: 'Search TRACES', Icon: Search, onClick: () => setView('lookup') },
+    ] : []),
     { key: 'verify', label: 'Verify a statement', Icon: ShieldCheck, onClick: () => setView('verify') },
     ...(isAdmin ? [{ key: 'connection', label: 'TRACES connection', Icon: Globe2, onClick: () => setView('connection') }] : []),
   ];
@@ -289,8 +308,7 @@ const EUDRManager = () => {
         )}
         preview={view === 'history' ? (
           <StatementDetails row={(history || []).find((r) => r.id === selectedId)} response={response} onClearResponse={() => setResponse(null)}
-            busy={!!busyId} onCheck={checkInTraces} onAmend={(r) => loadIntoForm(r, true)} onDuplicate={(r) => loadIntoForm(r, false)}
-            onVerify={verifyFromRow} onRetract={retract} />
+            busy={!!busyId} onCheck={checkInTraces} {...rowActions} onVerify={verifyFromRow} />
         ) : view === 'lookup' || view === 'verify' ? (
           <DdsHelper view={view} history={history} onPick={(p) => {
             if (view === 'verify') { setVerifyRef(p.reference); setVerifyCode(p.code); }
@@ -307,8 +325,7 @@ const EUDRManager = () => {
 
         {view === 'history' && (
           <HistoryView rows={history} loading={history === null} error={historyError} busyId={busyId} onRefreshList={loadHistory}
-            onCheck={checkInTraces} onAmend={(r) => loadIntoForm(r, true)} onDuplicate={(r) => loadIntoForm(r, false)}
-            onRetract={retract} onVerify={verifyFromRow} selectedId={selectedId} onSelect={(r) => setSelectedId(r.id)} />
+            onCheck={checkInTraces} {...rowActions} onVerify={verifyFromRow} selectedId={selectedId} onSelect={(r) => setSelectedId(r.id)} />
         )}
         {view === 'lookup' && (
           <LookupView query={lookupQuery} onQuery={setLookupQuery} kind={lookupKindSel} onKind={setLookupKindSel}
@@ -328,7 +345,15 @@ const EUDRManager = () => {
           }} />
         )}
 
-        {view === 'new' && (
+        {view === 'new' && !allow.submit && !amendId && (
+          <div role="status" className={`${card} text-sm text-slate-700`}>
+            <p className="font-semibold text-slate-900">Your account can amend statements, not submit new ones.</p>
+            <p className="mt-1">Open a statement in My statements and choose Amend.</p>
+            {allow.view && <Button variant="secondary" icon={History} className="mt-3" onClick={() => setView('history')}>Open My statements</Button>}
+          </div>
+        )}
+
+        {view === 'new' && (allow.submit || amendId) && (
           <StampFormCard eyebrow={`Step ${step + 1} of 4`} title={stepTitle}>
             {amendId && (
               <div role="status" className="mb-5 flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">

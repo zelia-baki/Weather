@@ -128,7 +128,7 @@ const CategoryManager = () => {
 
   const handleDelete = async (id, name) => {
     const result = await Swal.fire({
-      title: `Supprimer "${name}" ?`,
+      title: `Delete "${name}"?`,
       text: 'This action cannot be undone.',
       icon: 'warning',
       showCancelButton: true,

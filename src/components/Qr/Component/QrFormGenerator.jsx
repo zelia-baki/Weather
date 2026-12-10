@@ -64,7 +64,7 @@ const QrFormGenerator = ({
               type="submit"
               className="bg-gradient-to-r from-green-400 to-teal-500 hover:from-green-500 hover:to-teal-600 text-white px-8 py-4 rounded-lg w-full text-lg font-bold transition-all transform hover:scale-105"
             >
-              Générer le QR Code
+              Generate the QR code
             </button>
           </form>
         </div>

@@ -2,6 +2,7 @@
 // Palette : émeraude (marque) + neutres slate. Icônes : lucide-react.
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { ChevronDown } from 'lucide-react';
 
 const cx = (...c) => c.filter(Boolean).join(' ');
 
@@ -270,3 +271,22 @@ export const SearchField = ({ id, value, onChange, onClear, placeholder, busy, l
 );
 
 export { fmt as formatNumber };
+
+/** Section dépliable d'une colonne latérale (Farms, Crops, Users). */
+export const Section = ({ id, title, icon: Icon, badge, open, onToggle, children }) => (
+  <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <h2>
+      <button type="button" id={`${id}-header`} aria-expanded={open} aria-controls={`${id}-panel`} onClick={onToggle}
+        className="flex w-full items-center gap-2.5 rounded-2xl px-4 py-3 text-left text-sm font-bold text-slate-900 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600">
+        <Icon aria-hidden="true" size={16} className="text-emerald-700" />
+        <span className="flex-1">{title}</span>
+        {badge}
+        <ChevronDown aria-hidden="true" size={16} className={`text-slate-400 transition-transform duration-200 motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} />
+      </button>
+    </h2>
+    <div id={`${id}-panel`} role="region" aria-labelledby={`${id}-header`} hidden={!open} className="border-t border-slate-100 p-2">
+      {children}
+    </div>
+  </div>
+);
+

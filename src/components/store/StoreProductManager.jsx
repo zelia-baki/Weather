@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
+import { canDo } from '../Users/permissionsConfig';
 import axiosInstance from '../../axiosInstance';
 import Swal from 'sweetalert2';
 import {
@@ -52,6 +53,9 @@ const EMPTY_PRODUCT = { name: '', price: '', store_id: '' };
 
 // =============================================================================
 const StoreProductManager = () => {
+  // Droits détaillés du module Store (réglés dans Users) ; le serveur les vérifie aussi
+  const [allowStores] = useState(() => canDo('store.stores'));
+  const [allowProducts] = useState(() => canDo('store.products'));
   const [tab,           setTab]           = useState('stores'); // 'stores' | 'products'
   const [stores,        setStores]        = useState([]);
   const [products,      setProducts]      = useState([]);
@@ -188,14 +192,14 @@ const StoreProductManager = () => {
             <p className="text-sm text-gray-400 mt-0.5">{stores.length} stores · {products.length} products</p>
           </div>
           <div className="flex gap-2">
-            <button onClick={() => { setTab('stores');   openStoreDrawer(); }}
+            {allowStores && (<button onClick={() => { setTab('stores');   openStoreDrawer(); }}
               className="inline-flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-sm px-4 py-2 rounded-xl font-medium shadow-sm transition-colors">
               <Plus size={15}/> New Store
-            </button>
-            <button onClick={() => { setTab('products'); openProductDrawer(); }}
+            </button>)}
+            {allowProducts && (<button onClick={() => { setTab('products'); openProductDrawer(); }}
               className="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm px-4 py-2 rounded-xl font-medium shadow-sm transition-colors">
               <Plus size={15}/> New Product
-            </button>
+            </button>)}
           </div>
         </div>
       </div>
@@ -239,10 +243,10 @@ const StoreProductManager = () => {
             <div className="bg-white rounded-2xl border border-gray-100 p-12 text-center">
               <Store size={40} className="mx-auto mb-3 text-gray-300"/>
               <p className="text-gray-500 font-medium">No stores found</p>
-              <button onClick={() => openStoreDrawer()}
+              {allowStores && (<button onClick={() => openStoreDrawer()}
                 className="mt-4 inline-flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-sm px-5 py-2 rounded-xl font-medium transition-colors">
                 <Plus size={15}/> New Store
-              </button>
+              </button>)}
             </div>
           ) : filteredStores.map(store => (
             <div key={store.id} className="bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-md hover:border-blue-200 transition-all p-4 sm:p-5">
@@ -260,7 +264,7 @@ const StoreProductManager = () => {
                     </div>
                   </div>
                 </div>
-                <div className="flex gap-2 flex-shrink-0">
+                {allowStores && <div className="flex gap-2 flex-shrink-0">
                   <button onClick={() => openStoreDrawer(store)}
                     className="inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-lg border bg-yellow-50 text-yellow-700 hover:bg-yellow-100 border-yellow-200 transition-colors">
                     <Edit2 size={12}/> Edit
@@ -269,7 +273,7 @@ const StoreProductManager = () => {
                     className="inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-lg border bg-red-50 text-red-700 hover:bg-red-100 border-red-200 transition-colors">
                     <Trash2 size={12}/> Delete
                   </button>
-                </div>
+                </div>}
               </div>
             </div>
           ))}
@@ -282,10 +286,10 @@ const StoreProductManager = () => {
             <div className="bg-white rounded-2xl border border-gray-100 p-12 text-center">
               <Package size={40} className="mx-auto mb-3 text-gray-300"/>
               <p className="text-gray-500 font-medium">No products found</p>
-              <button onClick={() => openProductDrawer()}
+              {allowProducts && (<button onClick={() => openProductDrawer()}
                 className="mt-4 inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm px-5 py-2 rounded-xl font-medium transition-colors">
                 <Plus size={15}/> New Product
-              </button>
+              </button>)}
             </div>
           ) : filteredProducts.map(product => {
             const storeName = stores.find(s => s.id === product.store_id)?.name || `Store #${product.store_id}`;
@@ -306,7 +310,7 @@ const StoreProductManager = () => {
                       </div>
                     </div>
                   </div>
-                  <div className="flex gap-2 flex-shrink-0">
+                  {allowProducts && <div className="flex gap-2 flex-shrink-0">
                     <button onClick={() => openProductDrawer(product)}
                       className="inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-lg border bg-yellow-50 text-yellow-700 hover:bg-yellow-100 border-yellow-200 transition-colors">
                       <Edit2 size={12}/> Edit
@@ -315,7 +319,7 @@ const StoreProductManager = () => {
                       className="inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-lg border bg-red-50 text-red-700 hover:bg-red-100 border-red-200 transition-colors">
                       <Trash2 size={12}/> Delete
                     </button>
-                  </div>
+                  </div>}
                 </div>
               </div>
             );

@@ -135,7 +135,7 @@ const QrFormWithReceipt = ({ title, fields, generateQrData }) => {
               type="submit"
               className="bg-teal-600 text-white p-4 mt-6 rounded-lg shadow-lg hover:bg-teal-700 focus:outline-none focus:ring-4 focus:ring-teal-400 w-full"
             >
-              Générer QR & Reçu
+              Generate QR & receipt
             </button>
           </form>
 
@@ -148,7 +148,7 @@ const QrFormWithReceipt = ({ title, fields, generateQrData }) => {
                   onClick={handleDownloadPDF}
                   className="mt-4 bg-indigo-600 text-white px-6 py-3 rounded-lg shadow hover:bg-indigo-700"
                 >
-                  Télécharger en PDF
+                  Download as PDF
                 </button>
               </>
             )}

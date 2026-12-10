@@ -65,12 +65,12 @@ const AccessDeniedPage = ({ userType }) => (
 
       {/* Title */}
       <h2 className="text-3xl font-bold text-gray-800 mb-3">
-        Fonctionnalité Réservée
+        Restricted feature
       </h2>
 
       {/* Description */}
       <p className="text-gray-600 mb-6 text-lg">
-        Cette fonctionnalité météo est réservée aux utilisateurs de type <strong className="text-blue-600">Weather</strong>.
+        This weather feature is for accounts of type <strong className="text-blue-600">Weather</strong>.
       </p>
 
       {/* Info Card */}
@@ -82,9 +82,9 @@ const AccessDeniedPage = ({ userType }) => (
           </span>
         </div>
         <div className="flex justify-between items-center">
-          <span className="text-sm font-medium text-gray-500">Votre type:</span>
+          <span className="text-sm font-medium text-gray-500">Your type:</span>
           <span className="text-sm font-bold text-red-600 px-3 py-1 bg-red-50 rounded-full capitalize">
-            {userType || 'Non défini'}
+            {userType || 'not set'}
           </span>
         </div>
       </div>
@@ -92,7 +92,7 @@ const AccessDeniedPage = ({ userType }) => (
       {/* Alert Box */}
       <div className="bg-blue-50 border-l-4 border-blue-400 p-4 mb-6 text-left">
         <p className="text-sm text-blue-800">
-          <strong>💡 Info:</strong> Contactez votre administrateur pour obtenir un accès aux fonctionnalités météo.
+          <strong>💡 Info:</strong> Ask your administrator for access to the weather features.
         </p>
       </div>
 
@@ -102,13 +102,13 @@ const AccessDeniedPage = ({ userType }) => (
           onClick={() => window.history.back()}
           className="flex-1 bg-gray-200 text-gray-700 px-6 py-3 rounded-lg hover:bg-gray-300 transition-colors font-medium"
         >
-          ← Retour
+          ← Back
         </button>
         <button
           onClick={() => window.location.href = '/home'}
           className="flex-1 bg-blue-500 text-white px-6 py-3 rounded-lg hover:bg-blue-600 transition-colors font-medium"
         >
-          🏠 Accueil
+          🏠 Home
         </button>
       </div>
 

@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import axiosInstance from '../../axiosInstance';
-import { RowActions, PageHeader, Button, Pagination, ListSkeleton, SearchField, EmptyState, formatNumber } from '../ui/nk';
+import { RowActions, PageHeader, Button, Pagination, ListSkeleton, SearchField, EmptyState, formatNumber, Section } from '../ui/nk';
 import { Link, useSearchParams } from 'react-router-dom';
 import { FarmProperties, FARM_TABS } from './farmDetail';
 import { FarmsMapView, AllFarmDataView, CertificatesView, CERT_TYPES } from './farmViews';
@@ -37,23 +37,6 @@ import FarmFormDrawer from './FarmFormDrawer.jsx';
 
 const readJSON = (k, fallback) => { try { return JSON.parse(localStorage.getItem(k)) ?? fallback; } catch { return fallback; } };
 
-/** Section dépliable de la colonne gauche (même principe que la page Crops). */
-const Section = ({ id, title, icon: Icon, badge, open, onToggle, children }) => (
-  <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
-    <h2>
-      <button type="button" id={`${id}-header`} aria-expanded={open} aria-controls={`${id}-panel`} onClick={onToggle}
-        className="flex w-full items-center gap-2.5 rounded-2xl px-4 py-3 text-left text-sm font-bold text-slate-900 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600">
-        <Icon aria-hidden="true" size={16} className="text-emerald-700" />
-        <span className="flex-1">{title}</span>
-        {badge}
-        <ChevronDown aria-hidden="true" size={16} className={`text-slate-400 transition-transform duration-200 motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} />
-      </button>
-    </h2>
-    <div id={`${id}-panel`} role="region" aria-labelledby={`${id}-header`} hidden={!open} className="border-t border-slate-100 p-2">
-      {children}
-    </div>
-  </div>
-);
 
 const FarmManager = () => {
   const [farms, setFarms] = useState([]);
