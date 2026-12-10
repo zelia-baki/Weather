@@ -1,4 +1,11 @@
 // Produce QR form steps configuration
+import { PAYMENT_TYPES } from "./paymentTypes";
+
+// Un seul choix d'entrepôt, par son nom (store_id + store_name remplis ensemble par onStoreChange)
+export const storeField = (stores) => ({
+  type: "select", name: "store_id", label: "Store", required: true,
+  options: stores.map((s) => ({ value: String(s.id), label: s.name || `Store ${s.id}` })),
+});
 export const createFormSteps = (farmBlocks, countries, produceCategories, crops, grades, stores) => [
   {
     title: "Farm Information",
@@ -64,24 +71,12 @@ export const createFormSteps = (farmBlocks, countries, produceCategories, crops,
     fields: [
       {
         type: "select", name: "payment_type", label: "Payment Type", required: true,
-        options: [
-          { value: "cash", label: "Cash" },
-          { value: "bank_transfer", label: "Bank Transfer" },
-          { value: "credit", label: "Credit" },
-          { value: "down_payment", label: "Down Payment" },
-        ],
+        options: PAYMENT_TYPES,
       },
-      {
-        type: "select", name: "store_id",   label: "Store ID",   required: true,
-        options: stores.map((s) => ({ value: s.id, label: String(s.id) })),
-      },
-      {
-        type: "select", name: "store_name", label: "Store Name", required: true,
-        options: stores.map((s) => ({ value: s.name, label: s.name })),
-      },
+      storeField(stores),
       { type: "date", name: "transaction_date", label: "Transaction Date", required: true },
       { type: "number", name: "down_payment_amount", label: "Down Payment (UGX)", required: false,
-        placeholder: "Amount paid now — for Credit / Down Payment" },
+        placeholder: "Amount paid now — for Credit / Down payment" },
       { type: "number", name: "balance", label: "Balance (UGX)", readOnly: true,
         placeholder: "Auto-computed: Total Value − Down Payment" },
     ],

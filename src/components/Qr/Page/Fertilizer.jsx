@@ -1,12 +1,11 @@
-import React, { useState, useEffect, useCallback } from "react";
-import axiosInstance from "../../../axiosInstance";
+import React from "react";
 import StampWorkspace, { StampFormCard } from "../Component/StampWorkspace";
 import { AlertTriangle } from "lucide-react";
 import FormNavigation from "../Component/FormNavigation";
 import FormStep       from "../Component/FormStep";
 import ReceiptPreview from "../Component/ReceiptPreview";
-import { downloadReceiptsPdf } from "../Component/downloadReceiptsPdf";
-import { removeFarmKeys } from "../Component/farmKeys";
+import useStampForm   from "../Component/useStampForm";
+import { balanceOf, paymentLabel } from "../Component/paymentTypes";
 import { createFertilizerFormSteps, fertilizerStepNames } from "../Component/fertilizerStepsConfig";
 import useFetchData from "../../Qr/Produce/useFetchData";
 
@@ -14,123 +13,34 @@ const recompute = (data, blocks) => {
   const totalWeight = blocks.reduce(
     (sum, _, i) => sum + (parseFloat(data[`farm_${i}_qty`]) || 0), 0
   );
-  const price = parseFloat(data.price_per_kg) || 0;
+  const total = totalWeight * (parseFloat(data.price_per_kg) || 0);
   return {
     agroinput_weight: totalWeight.toFixed(2),
-    total_price:      (totalWeight * price).toFixed(2),
+    total_price:      total.toFixed(2),
+    balance:          balanceOf(total, data),
   };
 };
 
 const FertilizerQrPage = () => {
-  const [currentStep,       setCurrentStep]       = useState(0);
-  const [formData,          setFormData]          = useState({});
-  const [farmBlocks,        setFarmBlocks]        = useState([{ id: "", props: {} }]);
-  const [qrData,            setQrData]            = useState(null);
-  const [isDownloading,     setIsDownloading]     = useState(false);
-  const [downloadError, setDownloadError] = useState(null);
-  const [traceHashes,   setTraceHashes]   = useState([]);
-  const [agroInputType,     setAgroInputType]     = useState("");
-  const [agroInputCategory, setAgroInputCategory] = useState("");
-
   // Fermes : plus de liste complète (50 000+), FarmBlock cherche côté serveur (FarmSelect)
   const districts = useFetchData("/api/district/", "districts");
   const stores    = useFetchData("/api/store/",    "stores");
 
-  const formSteps = createFertilizerFormSteps(farmBlocks, stores, agroInputType, agroInputCategory);
+  const f = useStampForm("fertilizer", {
+    recompute, recomputeOn: ["price_per_kg", "payment_type", "down_payment_amount"], stores,
+  });
+  const { formData, setFormData, farmBlocks, currentStep, setCurrentStep, qrData } = f;
 
-  useEffect(() => {
-    setFormData(prev => ({ ...prev, ...recompute(prev, farmBlocks) }));
-  }, [farmBlocks.length]);
+  const formSteps = createFertilizerFormSteps(farmBlocks, stores, formData.agroInputType, formData.agroInputCategory);
 
-  const handleChange = useCallback((e) => {
+  // Type → vide catégorie et niveau ; catégorie → vide le niveau
+  const handleFormChange = (e) => {
     const { name, value } = e.target;
-    setFormData(prev => {
-      const next = { ...prev, [name]: value };
-      if (name.includes("_qty") || name === "price_per_kg")
-        return { ...next, ...recompute(next, farmBlocks) };
-      return next;
-    });
-  }, [farmBlocks]);
-
-  const handleAgroInputTypeChange = (e) => {
-    const value = e.target.value;
-    setAgroInputType(value);
-    setAgroInputCategory("");
-    setFormData(prev => ({ ...prev, agroInputType: value, agroInputCategory: "", agroInputSubCategory: "" }));
-  };
-
-  const handleAgroInputCategoryChange = (e) => {
-    const value = e.target.value;
-    setAgroInputCategory(value);
-    setFormData(prev => ({ ...prev, agroInputCategory: value, agroInputSubCategory: "" }));
-  };
-
-  const handleFormChange = useCallback((e) => {
-    const { name } = e.target;
-    if      (name === "agroInputType")     handleAgroInputTypeChange(e);
-    else if (name === "agroInputCategory") handleAgroInputCategoryChange(e);
-    else if (name === "store_id")          handleStoreChange(e, "id");
-    else if (name === "store_name")        handleStoreChange(e, "name");
-    else                                   handleChange(e);
-  }, [handleChange]);
-
-  const handleStoreChange = (e, type) => {
-    const value = e.target.value;
-    const store = type === "id"
-      ? stores.find(s => s.id?.toString() === value)
-      : stores.find(s => s.name === value);
-    if (store) setFormData(prev => ({ ...prev, store_id: store.id, store_name: store.name }));
-    else        setFormData(prev => ({ ...prev, [type === "id" ? "store_id" : "store_name"]: value }));
-  };
-
-  const handleFarmChange = async (e, index) => {
-    const farm_id = e.target.value;
-    setFormData(prev => {
-      const next = { ...prev, [`farm_${index}_id`]: farm_id };
-      return { ...next, ...recompute(next, farmBlocks) };
-    });
-    setFarmBlocks(prev => prev.map((f, i) => i === index ? { ...f, id: farm_id } : f));
-    if (farm_id) {
-      try {
-        const res = await axiosInstance.get(`/api/farm/${farm_id}`);
-        if (res.data.status === "success") {
-          const p = res.data.data;
-          setFormData(prev => ({
-            ...prev,
-            [`farm_${index}_phone`]:    p.phonenumber1 || p.phonenumber2 || "",
-            [`farm_${index}_district`]: p.district_id  || "",
-          }));
-        }
-      } catch {}
-    }
-  };
-
-  const addFarmBlock    = () => setFarmBlocks(prev => [...prev, { id: "", props: {} }]);
-  const removeFarmBlock = (index) => {
-    if (farmBlocks.length <= 1) return;
-    const next = farmBlocks.filter((_, i) => i !== index);
-    setFarmBlocks(next);
-    setFormData(prev => {
-      const d = removeFarmKeys(prev, index);
-      return { ...d, ...recompute(d, next) };
-    });
-  };
-
-  const nextStep = () => { if (currentStep < formSteps.length - 1) setCurrentStep(s => s + 1); };
-  const prevStep = () => { if (currentStep > 0) setCurrentStep(s => s - 1); };
-
-  const isStepValid = () => {
-    const fields = formSteps[currentStep]?.fields || [];
-    for (const field of fields) {
-      if (field.type === "group") {
-        for (const sub of field.fields) {
-          if (sub.required && !formData[sub.name]) return false;
-        }
-      } else {
-        if (field.required && !field.readOnly && !formData[field.name]) return false;
-      }
-    }
-    return true;
+    if (name === "agroInputType")
+      setFormData((prev) => ({ ...prev, agroInputType: value, agroInputCategory: "", agroInputSubCategory: "" }));
+    else if (name === "agroInputCategory")
+      setFormData((prev) => ({ ...prev, agroInputCategory: value, agroInputSubCategory: "" }));
+    else f.handleChange(e);
   };
 
   const PRODUCT_STEP  = 2;
@@ -139,13 +49,13 @@ const FertilizerQrPage = () => {
 
   const generateQrData = (data) => {
     const farmsList = farmBlocks
-      .map((_, i) => ({ id: data[`farm_${i}_id`] || "", phone: data[`farm_${i}_phone`] || "",
+      .map((_, i) => ({ id: data[`farm_${i}_id`] || "", name: data[`farm_${i}_name`] || "", phone: data[`farm_${i}_phone`] || "",
                         district: data[`farm_${i}_district`] || "", qty: data[`farm_${i}_qty`] || "0" }))
       .filter(f => f.id);
     return [
-      `Farms: ${farmsList.map(f => f.id).join(", ")}`,
+      `Farms: ${farmsList.map(f => (f.name ? `${f.name} (${f.id})` : f.id)).join(", ")}`,
       `Phones: ${farmsList.map(f => f.phone).join(", ")}`,
-      `Districts: ${farmsList.map(f => f.district).join(", ")}`,
+      `Districts: ${farmsList.map(f => districts.find(d => String(d.id) === String(f.district))?.name || f.district).join(", ")}`,
       `Quantities (kg): ${farmsList.map(f => f.qty).join(", ")}`,
       `Batch: ${data.batch_number}`,
       `Type: ${data.agroInputType}`,
@@ -155,29 +65,18 @@ const FertilizerQrPage = () => {
       `Total Weight: ${data.agroinput_weight} kg`,
       `Price/Kg: ${data.price_per_kg} UGX`,
       `Total: ${data.total_price} UGX`,
-      `Store: ${data.store_name} (${data.store_id})`,
+      `Store: ${data.store_name}`,
       `Transaction Date: ${data.transaction_date}`,
-      `Payment: ${data.payment_type}`,
+      `Payment: ${paymentLabel(data.payment_type)}`,
+      data.down_payment_amount ? `Down payment: ${data.down_payment_amount} UGX · Balance: ${data.balance} UGX` : "",
     ].filter(Boolean).join("\n");
   };
 
-  const handleSubmit = () => { setTraceHashes([]); setQrData(generateQrData(formData)); };
-
-  const handleDownloadPDF = async () => {
-    if (isDownloading) return;
-    setIsDownloading(true);
-    setDownloadError(null);
-    try {
-      const hashes = await downloadReceiptsPdf({
-        base: formData,
-        description: "Digital receipt for fertilizer transaction.",
-        filename: n => `fertilizer_receipts_${n}_batches.pdf`,
-        qrType: "fertilizer",
-      });
-      setTraceHashes(hashes);
-    } catch (err) { setDownloadError(err.message); }
-    finally { setIsDownloading(false); }
-  };
+  const handleSubmit = () => f.generate(generateQrData(formData));
+  const handleDownloadPDF = () => f.downloadPdf({
+    description: "Digital receipt for fertilizer transaction.",
+    filename: (n) => `fertilizer_receipts_${n}_batches.pdf`,
+  });
 
   return (
     <StampWorkspace type="fertilizer" title="Fertilizer stamps" stepNames={fertilizerStepNames}
@@ -186,16 +85,18 @@ const FertilizerQrPage = () => {
         <ReceiptPreview
           qrData={qrData}
           onDownloadPDF={handleDownloadPDF}
-          isDownloading={isDownloading}
-          downloadError={downloadError}
-          traceHashes={traceHashes}
+          isDownloading={f.isDownloading}
+          downloadError={f.downloadError}
+          traceHashes={f.traceHashes}
           formData={formData}
           farmBlocks={farmBlocks}
           districts={districts}
+          onFarmReload={f.reloadFarm}
           formType="fertilizer"
         />
       }>
-      <StampFormCard eyebrow={`Step ${currentStep + 1} of ${formSteps.length}`} title={formSteps[currentStep]?.title}>
+      <StampFormCard eyebrow={`Step ${currentStep + 1} of ${formSteps.length}`} title={formSteps[currentStep]?.title}
+        onReset={f.reset} restored={f.restored}>
 
               {weightMissing && (
                 <div role="alert" className="mb-5 flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
@@ -218,12 +119,11 @@ const FertilizerQrPage = () => {
                 step={formSteps[currentStep]}
                 formData={formData}
                 onChange={handleFormChange}
-                onCategoryChange={handleAgroInputCategoryChange}
-                onStoreChange={handleStoreChange}
+                onStoreChange={f.handleStoreChange}
                 farmBlocks={farmBlocks}
-                onAddFarm={addFarmBlock}
-                onRemoveFarm={removeFarmBlock}
-                onFarmChange={handleFarmChange}
+                onAddFarm={f.addFarmBlock}
+                onRemoveFarm={f.removeFarmBlock}
+                onFarmChange={f.handleFarmChange}
                 districts={districts}
                 showFarmQty={currentStep === 0}
                 farmQtyLabel="Quantity applied (kg)"
@@ -233,10 +133,10 @@ const FertilizerQrPage = () => {
               <FormNavigation
                 currentStep={currentStep}
                 totalSteps={formSteps.length}
-                onPrevStep={prevStep}
-                onNextStep={nextStep}
+                onPrevStep={() => setCurrentStep((s) => s - 1)}
+                onNextStep={() => setCurrentStep((s) => s + 1)}
                 onSubmit={handleSubmit}
-                isStepValid={isStepValid()}
+                isStepValid={f.isStepValid(formSteps[currentStep])}
               />
       </StampFormCard>
     </StampWorkspace>

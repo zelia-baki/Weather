@@ -1,12 +1,12 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect } from "react";
 import axiosInstance from "../../../axiosInstance";
 import StampWorkspace, { StampFormCard } from "../Component/StampWorkspace";
 import { AlertTriangle } from "lucide-react";
 import FormNavigation from "../Component/FormNavigation";
 import FormStep       from "../Component/FormStep";
 import ReceiptPreview from "../Component/ReceiptPreview";
-import { downloadReceiptsPdf } from "../Component/downloadReceiptsPdf";
-import { removeFarmKeys } from "../Component/farmKeys";
+import useStampForm   from "../Component/useStampForm";
+import { balanceOf }  from "../Component/paymentTypes";
 import { createFormSteps, stepNames } from "../Component/formStepsConfig";
 import useFetchData from "../../Qr/Produce/useFetchData";
 
@@ -14,28 +14,18 @@ const recompute = (data, blocks) => {
   const totalWeight = blocks.reduce(
     (sum, _, i) => sum + (parseFloat(data[`farm_${i}_qty`]) || 0), 0
   );
-  const price = parseFloat(data.price_per_kg) || 0;
-  const total = totalWeight * price;
-  // Balance = Amount − Down payment (only owed on Credit / Down Payment; otherwise fully paid)
-  const onCredit = data.payment_type === "credit" || data.payment_type === "down_payment";
-  const down     = parseFloat(data.down_payment_amount) || 0;
+  const total = totalWeight * (parseFloat(data.price_per_kg) || 0);
   return {
     produce_weight: totalWeight.toFixed(2),
     total_value:    total.toFixed(2),
-    balance:        (onCredit ? total - down : 0).toFixed(2),
+    // Solde = montant − acompte (dû seulement en Credit / Down payment)
+    balance:        balanceOf(total, data),
   };
 };
 
 const GenerateQrCodeAndReceipt = () => {
-  const [currentStep,   setCurrentStep]   = useState(0);
-  const [formData,      setFormData]      = useState({});
-  const [farmBlocks,    setFarmBlocks]    = useState([{ id: "", props: {} }]);
-  const [crops,         setCrops]         = useState([]);   // ← NEW
-  const [grades,        setGrades]        = useState([]);
-  const [qrData,        setQrData]        = useState(null);
-  const [isDownloading, setIsDownloading] = useState(false);
-  const [downloadError, setDownloadError] = useState(null);
-  const [traceHashes,   setTraceHashes]   = useState([]);
+  const [crops,  setCrops]  = useState([]);
+  const [grades, setGrades] = useState([]);
 
   // Fermes : plus de liste complète (50 000+), FarmBlock cherche côté serveur (FarmSelect)
   const districts         = useFetchData("/api/district/",        "districts");
@@ -43,134 +33,52 @@ const GenerateQrCodeAndReceipt = () => {
   const stores            = useFetchData("/api/store/",           "stores");
   const produceCategories = useFetchData("/api/producecategory/", "categories");
 
-  // crops et grades sont passés EN PLUS maintenant
+  const f = useStampForm("produce", {
+    recompute, recomputeOn: ["price_per_kg", "payment_type", "down_payment_amount"], stores,
+  });
+  const { formData, setFormData, farmBlocks, currentStep, setCurrentStep, qrData } = f;
+
   const formSteps = createFormSteps(farmBlocks, countries, produceCategories, crops, grades, stores);
 
+  // Listes dépendantes : rechargées aussi pour un brouillon repris (changement d'onglet)
+  const categoryId = produceCategories.find((c) => c.name === formData.produceCategory)?.id;
   useEffect(() => {
-    setFormData(prev => ({ ...prev, ...recompute(prev, farmBlocks) }));
-  }, [farmBlocks.length]);
-
-  const handleChange = useCallback((e) => {
-    const { name, value } = e.target;
-    setFormData(prev => {
-      const next = { ...prev, [name]: value };
-      if (name.includes("_qty") || ["price_per_kg", "payment_type", "down_payment_amount"].includes(name))
-        return { ...next, ...recompute(next, farmBlocks) };
-      return next;
-    });
-  }, [farmBlocks]);
-
-  // ── Catégorie → fetch les crops, reset crop + grade ─────────────────────
-  const handleCategoryChange = async (e) => {
-    const produceCategory = typeof e === "string" ? e : e?.target?.value;
-    // Reset les champs dépendants
-    setFormData(prev => ({ ...prev, produceCategory, crop_id: "", Crop_grade: "" }));
     setCrops([]);
+    if (!categoryId) return;
+    axiosInstance.get(`/api/crop/getbycat/${categoryId}`)
+      .then((res) => setCrops(res.data.status === "success" ? res.data.crops : []))
+      .catch(() => setCrops([]));
+  }, [categoryId]);
+
+  useEffect(() => {
     setGrades([]);
+    if (!formData.crop_id) return;
+    axiosInstance.get(`/api/grade/getbycrop/${formData.crop_id}`)
+      .then((res) => setGrades(res.data.status === "success" ? res.data.grades : []))
+      .catch(() => setGrades([]));
+  }, [formData.crop_id]);
 
-    const cat = produceCategories.find(c => c.name === produceCategory);
-    if (!cat) return;
-    try {
-      const res = await axiosInstance.get(`/api/crop/getbycat/${cat.id}`);
-      setCrops(res.data.status === "success" ? res.data.crops : []);
-    } catch {
-      setCrops([]);
-    }
+  // Catégorie → vide crop et grade ; crop → vide grade (le nom du crop suit, pour le reçu)
+  const handleCategoryChange = (e) => {
+    const produceCategory = typeof e === "string" ? e : e?.target?.value;
+    setFormData((prev) => ({ ...prev, produceCategory, crop_id: "", crop_name: "", Crop_grade: "" }));
   };
-
-  // ── Crop → fetch les grades, reset grade ────────────────────────────────
-  const handleCropChange = async (e) => {
+  const handleCropChange = (e) => {
     const crop_id = e.target.value;
-    setFormData(prev => ({ ...prev, crop_id, Crop_grade: "" }));
-    setGrades([]);
-    if (!crop_id) return;
-    try {
-      const res = await axiosInstance.get(`/api/grade/getbycrop/${crop_id}`);
-      setGrades(res.data.status === "success" ? res.data.grades : []);
-    } catch {
-      setGrades([]);
-    }
-  };
-
-  const handleStoreChange = (e, type) => {
-    const value = e.target.value;
-    const store = type === "id"
-      ? stores.find(s => s.id?.toString() === value)
-      : stores.find(s => s.name === value);
-    if (store) setFormData(prev => ({ ...prev, store_id: store.id, store_name: store.name }));
-    else        setFormData(prev => ({ ...prev, [type === "id" ? "store_id" : "store_name"]: value }));
-  };
-
-  const handleFarmChange = async (e, index) => {
-    const farm_id = e.target.value;
-    setFormData(prev => {
-      const next = { ...prev, [`farm_${index}_id`]: farm_id };
-      return { ...next, ...recompute(next, farmBlocks) };
-    });
-    setFarmBlocks(prev => prev.map((f, i) => i === index ? { ...f, id: farm_id } : f));
-    if (farm_id) {
-      try {
-        const res = await axiosInstance.get(`/api/farm/${farm_id}`);
-        if (res.data.status === "success") {
-          const p = res.data.data;
-          setFormData(prev => ({
-            ...prev,
-            [`farm_${index}_phone`]:    p.phonenumber1 || p.phonenumber2 || "",
-            [`farm_${index}_district`]: p.district_id  || "",
-          }));
-        }
-      } catch {}
-    }
-  };
-
-  const addFarmBlock    = () => setFarmBlocks(prev => [...prev, { id: "", props: {} }]);
-  const removeFarmBlock = (index) => {
-    if (farmBlocks.length <= 1) return;
-    const next = farmBlocks.filter((_, i) => i !== index);
-    setFarmBlocks(next);
-    setFormData(prev => {
-      const d = removeFarmKeys(prev, index);
-      return { ...d, ...recompute(d, next) };
-    });
-  };
-
-  const isStepValid = () => {
-    const fields = formSteps[currentStep]?.fields || [];
-    for (const field of fields) {
-      if (field.type === "group") {
-        for (const sub of field.fields) {
-          if (sub.required && !formData[sub.name]) return false;
-        }
-      } else {
-        if (field.required && !field.readOnly && !field.disabled && !formData[field.name]) return false;
-      }
-    }
-    return true;
+    const crop_name = crops.find((c) => String(c.id) === crop_id)?.name || "";
+    setFormData((prev) => ({ ...prev, crop_id, crop_name, Crop_grade: "" }));
   };
 
   const TRANSACTION_STEP = 2;
   const weightMissing = currentStep === TRANSACTION_STEP &&
     (!formData.produce_weight || parseFloat(formData.produce_weight) === 0);
 
-  const handleSubmit    = () => { setTraceHashes([]); setQrData(JSON.stringify(formData, null, 2)); };
-  const nextStep        = () => setCurrentStep(s => s + 1);
-  const prevStep        = () => setCurrentStep(s => s - 1);
-
-  const handleDownloadPDF = async () => {
-    if (isDownloading) return;
-    setIsDownloading(true);
-    setDownloadError(null);
-    try {
-      const hashes = await downloadReceiptsPdf({
-        base: JSON.parse(qrData),
-        description: "Digital receipt for produce transaction.",
-        filename: n => `receipts_${n}_batches.pdf`,
-        qrType: "produce",
-      });
-      setTraceHashes(hashes);
-    } catch (err) { setDownloadError(err.message); }
-    finally { setIsDownloading(false); }
-  };
+  const handleSubmit = () => f.generate(JSON.stringify(formData, null, 2));
+  const handleDownloadPDF = () => f.downloadPdf({
+    base: JSON.parse(qrData),
+    description: "Digital receipt for produce transaction.",
+    filename: (n) => `receipts_${n}_batches.pdf`,
+  });
 
   return (
     <StampWorkspace type="produce" title="Produce stamps" stepNames={stepNames}
@@ -179,16 +87,18 @@ const GenerateQrCodeAndReceipt = () => {
         <ReceiptPreview
           qrData={qrData}
           onDownloadPDF={handleDownloadPDF}
-          isDownloading={isDownloading}
-          downloadError={downloadError}
-          traceHashes={traceHashes}
+          isDownloading={f.isDownloading}
+          downloadError={f.downloadError}
+          traceHashes={f.traceHashes}
           formData={formData}
           farmBlocks={farmBlocks}
           districts={districts}
+          onFarmReload={f.reloadFarm}
           formType="produce"
         />
       }>
-      <StampFormCard eyebrow={`Step ${currentStep + 1} of ${formSteps.length}`} title={formSteps[currentStep]?.title}>
+      <StampFormCard eyebrow={`Step ${currentStep + 1} of ${formSteps.length}`} title={formSteps[currentStep]?.title}
+        onReset={f.reset} restored={f.restored}>
 
               {weightMissing && (
                 <div role="alert" className="mb-5 flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
@@ -210,14 +120,14 @@ const GenerateQrCodeAndReceipt = () => {
               <FormStep
                 step={formSteps[currentStep]}
                 formData={formData}
-                onChange={handleChange}
+                onChange={f.handleChange}
                 onCategoryChange={handleCategoryChange}
-                onCropChange={handleCropChange}      
-                onStoreChange={handleStoreChange}
+                onCropChange={handleCropChange}
+                onStoreChange={f.handleStoreChange}
                 farmBlocks={farmBlocks}
-                onAddFarm={addFarmBlock}
-                onRemoveFarm={removeFarmBlock}
-                onFarmChange={handleFarmChange}
+                onAddFarm={f.addFarmBlock}
+                onRemoveFarm={f.removeFarmBlock}
+                onFarmChange={f.handleFarmChange}
                 districts={districts}
                 showFarmQty={currentStep === 0}
                 farmQtyLabel="Weight contributed (kg)"
@@ -227,10 +137,10 @@ const GenerateQrCodeAndReceipt = () => {
               <FormNavigation
                 currentStep={currentStep}
                 totalSteps={formSteps.length}
-                onPrevStep={prevStep}
-                onNextStep={nextStep}
+                onPrevStep={() => setCurrentStep((s) => s - 1)}
+                onNextStep={() => setCurrentStep((s) => s + 1)}
                 onSubmit={handleSubmit}
-                isStepValid={isStepValid()}
+                isStepValid={f.isStepValid(formSteps[currentStep])}
               />
       </StampFormCard>
     </StampWorkspace>

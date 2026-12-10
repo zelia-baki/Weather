@@ -6,11 +6,12 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Wheat, TreePine, Ship, FlaskConical, Check, ListChecks, Stamp,
-  PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, QrCode,
+  PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, QrCode, RotateCcw, Save,
 } from 'lucide-react';
 import { PageHeader } from '../../ui/nk';
 import StepIndicator from './StepIndicator';
 import { FormFeedbackContext } from './formFeedback';
+import { hasStampDraft } from './useStampDraft';
 
 export const STAMP_TYPES = [
   { key: 'produce',      to: '/qrproduce',      label: 'Produce stamps',             short: 'Produce',      Icon: Wheat },
@@ -72,17 +73,19 @@ const StampWorkspace = ({
     : (side === 'rail' ? 'lg:grid-cols-[220px_minmax(0,1fr)_60px] xl:grid-cols-[250px_minmax(0,1fr)_60px]' : 'lg:grid-cols-[220px_minmax(0,1fr)_380px] xl:grid-cols-[250px_minmax(0,1fr)_460px]');
 
   return (
-    <div className="light-panel lg:flex lg:h-[calc(100vh-6.25rem)] lg:flex-col">
-      <PageHeader icon={HeaderIcon} eyebrow={eyebrow} title={title}
-        subtitle={subtitle || (hasSteps ? `Step ${currentStep + 1} of ${stepNames.length} · ${stepNames[currentStep] || ''}` : undefined)} />
+    // Grand écran : le titre ne couvre que le panneau et le formulaire ;
+    // l'aperçu (3e colonne) monte jusqu'en haut de la page, sur toute la hauteur.
+    <div className={`light-panel grid gap-y-5 lg:h-[calc(100vh-6.25rem)] lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-x-5 lg:gap-y-0 ${cols}`}>
+      <div className="min-w-0 lg:col-span-2 lg:col-start-1 lg:row-start-1">
+        <PageHeader icon={HeaderIcon} eyebrow={eyebrow} title={title}
+          subtitle={subtitle || (hasSteps ? `Step ${currentStep + 1} of ${stepNames.length} · ${stepNames[currentStep] || ''}` : undefined)} />
+        {/* Petits écrans : étapes en ligne au-dessus du formulaire */}
+        {hasSteps && <div className="lg:hidden"><StepIndicator currentStep={currentStep} totalSteps={stepNames.length} stepNames={stepNames} /></div>}
+      </div>
 
-      {/* Petits écrans : étapes en ligne au-dessus du formulaire */}
-      {hasSteps && <div className="lg:hidden"><StepIndicator currentStep={currentStep} totalSteps={stepNames.length} stepNames={stepNames} /></div>}
-
-      <div className={`grid gap-5 lg:min-h-0 lg:flex-1 lg:grid-rows-[minmax(0,1fr)] ${cols}`}>
         {/* ── Gauche : types de tampons et étapes ── */}
         {panel === 'rail' ? (
-          <aside aria-label={`${eyebrow} panel (collapsed)`} className="hidden lg:block lg:self-start">
+          <aside aria-label={`${eyebrow} panel (collapsed)`} className="hidden lg:col-start-1 lg:row-start-2 lg:block lg:self-start">
             <div className="flex flex-col items-center gap-1 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">
               <button type="button" className={railBtn} aria-label="Show the panel" title="Show the panel ( [ )" onClick={() => setPanel('open')}>
                 <PanelLeftOpen aria-hidden="true" size={18} />
@@ -96,7 +99,7 @@ const StampWorkspace = ({
             </div>
           </aside>
         ) : (
-          <aside aria-label={`${eyebrow} panel`} className="nk-scroll hidden space-y-3 lg:block lg:h-full lg:overflow-y-auto lg:pr-1">
+          <aside aria-label={`${eyebrow} panel`} className="nk-scroll hidden space-y-3 lg:col-start-1 lg:row-start-2 lg:block lg:h-full lg:overflow-y-auto lg:pr-1">
             <div className="flex items-center justify-between px-1">
               <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Panel</p>
               <button type="button" onClick={() => setPanel('rail')} aria-label="Hide the panel" title="Hide the panel ( [ )"
@@ -116,6 +119,9 @@ const StampWorkspace = ({
                       item.key === type ? 'bg-emerald-50 font-semibold text-emerald-900' : 'text-slate-700 hover:bg-slate-50 hover:text-slate-900'}`}>
                     <item.Icon aria-hidden="true" size={16} className="text-emerald-700" />
                     <span className="flex-1">{item.short || item.label}</span>
+                    {navItems === STAMP_TYPES && item.key !== type && hasStampDraft(item.key) && (
+                      <span title="A form in progress is saved here" className="rounded-full bg-amber-50 px-2 text-[11px] font-semibold text-amber-800">Draft</span>
+                    )}
                     {item.badge != null && <span className="rounded-full bg-slate-100 px-2 text-xs font-semibold text-slate-700 tabular-nums">{item.badge}</span>}
                   </NavEntry>
                 ))}
@@ -157,13 +163,13 @@ const StampWorkspace = ({
         )}
 
         {/* ── Milieu : le formulaire ── */}
-        <section aria-label="Form" className="nk-scroll min-w-0 lg:h-full lg:overflow-y-auto lg:pr-1">
+        <section aria-label="Form" className="nk-scroll min-w-0 lg:col-start-2 lg:row-start-2 lg:h-full lg:overflow-y-auto lg:pr-1">
           {children}
         </section>
 
         {/* ── Droite : aperçu du reçu ── */}
         {side === 'rail' ? (
-          <aside aria-label={`${previewTitle} (collapsed)`} className="hidden lg:block lg:self-start">
+          <aside aria-label={`${previewTitle} (collapsed)`} className="hidden lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:block lg:self-start">
             <div className="flex flex-col items-center gap-1 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">
               <button type="button" className={railBtn} aria-label={`Show the ${previewTitle.toLowerCase()}`} title={`Show the ${previewTitle.toLowerCase()} ( ] )`} onClick={() => setSide('open')}>
                 <PanelRightOpen aria-hidden="true" size={18} />
@@ -175,7 +181,7 @@ const StampWorkspace = ({
             </div>
           </aside>
         ) : (
-          <aside aria-label={previewTitle} className="min-w-0 lg:flex lg:h-full lg:min-h-0 lg:flex-col">
+          <aside aria-label={previewTitle} className="min-w-0 lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:flex lg:h-full lg:min-h-0 lg:flex-col">
             <div className="mb-2 hidden items-center justify-between px-1 lg:flex">
               <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">{previewTitle}</p>
               <button type="button" onClick={() => setSide('rail')} aria-label="Hide the preview" title="Hide the preview ( ] )"
@@ -186,24 +192,52 @@ const StampWorkspace = ({
             <div className="nk-scroll lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pr-1">{preview}</div>
           </aside>
         )}
-      </div>
     </div>
   );
 };
 
-/** Carte du formulaire : titre de l'étape + contenu ; porte l'affichage des erreurs (FormNavigation). */
-export const StampFormCard = ({ title, eyebrow, children }) => {
+/**
+ * Carte du formulaire : titre de l'étape + contenu ; porte l'affichage des erreurs (FormNavigation).
+ * onReset (optionnel) : bouton « Start over » qui efface le brouillon, avec confirmation dans la page.
+ * restored : la saisie vient d'un brouillon gardé (changement d'onglet, rechargement).
+ */
+export const StampFormCard = ({ title, eyebrow, children, onReset, restored }) => {
   const [showErrors, setShowErrors] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [notice, setNotice] = useState(!!restored);
   const value = useMemo(() => ({ showErrors, setShowErrors }), [showErrors]);
+  const resetBtn = 'inline-flex min-h-[32px] items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2';
   return (
     <FormFeedbackContext.Provider value={value}>
       <form data-stamp-form noValidate onSubmit={(e) => e.preventDefault()}
         className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        {(eyebrow || title) && (
-          <header className="mb-6">
-            {eyebrow && <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">{eyebrow}</p>}
-            {title && <h2 className="mt-0.5 text-lg font-semibold text-slate-900">{title}</h2>}
+        {(eyebrow || title || onReset) && (
+          <header className="mb-6 flex items-start justify-between gap-3">
+            <div>
+              {eyebrow && <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">{eyebrow}</p>}
+              {title && <h2 className="mt-0.5 text-lg font-semibold text-slate-900">{title}</h2>}
+            </div>
+            {onReset && (confirming ? (
+              <div role="group" aria-label="Clear the whole form?" className="flex shrink-0 items-center gap-1 rounded-xl border border-red-200 bg-red-50 p-1">
+                <span className="px-1.5 text-xs font-medium text-red-800">Clear the whole form?</span>
+                <button type="button" onClick={() => { setConfirming(false); setNotice(false); setShowErrors(false); onReset(); }}
+                  className={`${resetBtn} bg-red-600 text-white hover:bg-red-700 focus-visible:ring-red-600`}>Clear</button>
+                <button type="button" onClick={() => setConfirming(false)}
+                  className={`${resetBtn} text-slate-700 hover:bg-white focus-visible:ring-slate-400`}>Keep</button>
+              </div>
+            ) : (
+              <button type="button" onClick={() => setConfirming(true)} title="Clear the form and start a new stamp"
+                className={`${resetBtn} shrink-0 text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus-visible:ring-emerald-600`}>
+                <RotateCcw aria-hidden="true" size={13} /> Start over
+              </button>
+            ))}
           </header>
+        )}
+        {notice && (
+          <p role="status" className="mb-5 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
+            <Save aria-hidden="true" size={14} className="shrink-0 text-emerald-700" />
+            Your entries were kept. They stay saved on this device until you click Start over.
+          </p>
         )}
         {children}
       </form>

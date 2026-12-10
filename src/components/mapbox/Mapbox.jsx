@@ -227,7 +227,8 @@ const parseGeolocation = (geo) => {
 // MAIN COMPONENT
 // ─────────────────────────────────────────────────────────────────────────────
 // Props facultatives : pour l'afficher dans une autre page (ex. détail d'une ferme dans Farms)
-const MapboxExample = ({ ownerId, ownerType, geolocation: geoProp, height } = {}) => {
+// onSaved (optionnel) : appelé avec le contour [[lng, lat]…] une fois enregistré (ex. formulaire Edit farm)
+const MapboxExample = ({ ownerId, ownerType, geolocation: geoProp, height, onSaved } = {}) => {
   const location    = useLocation();
   const owner_id    = ownerId ?? location.state?.owner_id;
   const owner_type  = ownerType ?? location.state?.owner_type;
@@ -260,6 +261,16 @@ const MapboxExample = ({ ownerId, ownerType, geolocation: geoProp, height } = {}
   useEffect(() => { ptsRef.current = pts; }, [pts]);
 
   const { mapContainerRef, mapRef, drawRef } = useMapbox({ longitude, latitude, onPlaceSelect: () => {} });
+
+  // Le conteneur peut changer de taille après la création de la carte (panneau qui s'élargit,
+  // tiroir Edit farm) : la carte se remesure, sinon elle ne se dessine que dans un coin
+  useEffect(() => {
+    const node = mapContainerRef.current;
+    if (!node || typeof ResizeObserver === "undefined") return undefined;
+    const ro = new ResizeObserver(() => mapRef.current?.resize());
+    ro.observe(node);
+    return () => ro.disconnect();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // map.loaded() redevient faux pendant le chargement des tuiles : on retient le 1er "load"
   const readyRef = useRef({ map: null, queue: [] });
@@ -585,6 +596,7 @@ const MapboxExample = ({ ownerId, ownerType, geolocation: geoProp, height } = {}
       });
       setSavedPts(pts);
       setNotification({ type: "success", message: `Boundary saved (${pts.length} points).` });
+      onSaved?.(closedRing(pts));
     } catch (err) {
       setNotification({
         type: "error",
