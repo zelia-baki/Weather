@@ -9,6 +9,7 @@ import { PHOTOS, FullBleed, Credit } from './StoryPhotos';
 import { ArrowRight } from 'lucide-react';
 import axiosInstance from '../../axiosInstance';
 import { IS_TUME, TradeNetwork, usePolling } from './live';
+import NkusuStory from './NkusuStory';
 
 import { accent } from './storefront';
 // =============================================================================
@@ -609,7 +610,7 @@ const OS_TUME_CSS = `
 `;
 
 // ── Page ─────────────────────────────────────────────────────────────────────
-const OurStory = () => {
+const TumeStory = () => {
   const articleRef = useRef(null);
   const [active, setActive] = useState(0);
   const onActive = useCallback((i) => setActive(i), []);
@@ -655,5 +656,8 @@ const OurStory = () => {
     </div>
   );
 };
+
+// Nkusu shows the journey of one lot (NkusuStory.jsx); 2tume keeps the article above.
+const OurStory = IS_TUME ? TumeStory : NkusuStory;
 
 export default OurStory;
