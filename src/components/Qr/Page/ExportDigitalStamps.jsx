@@ -157,11 +157,13 @@ const ExportDigitalStamps = () => {
 
   const handleSubmit = () => f.generate(generateQrData(formData));
   // Export payant (feature « qrexport ») : on paie sur le bouton, le PDF part ensuite
-  const paid = usePaidFeature(PAID.QR_EXPORT, { title: "Export stamps (PDF receipts)" });
+  // Le serveur compte un usage par PDF (402 sans accès) : on relit ensuite
+  // l'accès pour afficher les usages restants, ou le prix s'il n'en reste plus.
+  const paid = usePaidFeature(PAID.QR_EXPORT, { title: "Export stamps (PDF receipts)", countUse: false });
   const handleDownloadPDF = () => paid.run(() => f.downloadPdf({
     description: "Digital receipt for export transaction.",
     filename: (n) => `export_receipts_${n}.pdf`,
-  }));
+  }).finally(() => paid.refresh()));
 
   return (
     <StampWorkspace type="export" title="Export stamps" stepNames={exportStepNames}

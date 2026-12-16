@@ -53,7 +53,9 @@ export const includedText = (purchase) => {
   return parts.join(' · ');
 };
 
-// countUse : false quand la page d'arrivée consomme elle-même (FeatureRoute)
+// countUse : false quand l'usage est compté ailleurs : par la page d'arrivée
+// (FeatureRoute) ou par le serveur à la génération (rapports, export) — appeler
+// alors `refresh()` après coup pour mettre à jour les usages restants.
 export default function usePaidFeature(featureName, { title, countUse = true } = {}) {
   const admin = isCurrentUserAdmin();
   const active = !!featureName && !admin;
@@ -83,6 +85,15 @@ export default function usePaidFeature(featureName, { title, countUse = true } =
       .catch(() => alive && setStatus("locked"));
     return () => { alive = false; };
   }, [featureName, active]);
+
+  // Après une génération comptée par le serveur : accès encore ouvert ? usages restants ?
+  const refresh = useCallback(() => {
+    if (!active) return;
+    axiosInstance.get(`/api/payments/access/${featureName}`)
+      .then((res) => setStatus(res.data?.access ? "access" : "locked"))
+      .catch(() => {});
+    loadCurrent();
+  }, [active, featureName, loadCurrent]);
 
   const consume = useCallback(async () => {
     if (!active || !countUse) return true;
@@ -130,6 +141,7 @@ export default function usePaidFeature(featureName, { title, countUse = true } =
     includedText: status === 'access' ? includedText(current) : null,
     run,
     consume,
+    refresh,
     pay: (action) => { pending.current = action || null; setOpen(true); },
     modal: active ? (
       <SendPaymentModal

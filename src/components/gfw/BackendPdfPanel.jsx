@@ -36,7 +36,8 @@ const readBlobError = async (err) => {
 // payé, chaque génération consomme un usage. Un PDF déjà conservé (storeKey)
 // s'affiche sans repayer.
 const BackendPdfPanel = ({ fetchPdf, ready = true, storeKey = null, filename, title, accent = 'emerald', waitingLabel = 'Generating PDF…', feature = null, paywall = {} }) => {
-  const paid = usePaidFeature(feature, { title: paywall.title || title });
+  // L'usage est compté par le serveur à la génération (402 sans accès)
+  const paid = usePaidFeature(feature, { title: paywall.title || title, countUse: false });
   const [unlocked, setUnlocked] = useState(!feature);
   const autoConsumed = useRef(false);
   const [pdfUrl, setPdfUrl] = useState(null);
@@ -47,6 +48,7 @@ const BackendPdfPanel = ({ fetchPdf, ready = true, storeKey = null, filename, ti
   // pas relancer un second chargement (depuis le stockage) du même PDF.
   const [storedToken, setStoredToken] = useState(() => (storeKey ? getReportToken(storeKey) : null));
   const fetchRef = useRef(fetchPdf);
+  const fromStoreRef = useRef(false);
   fetchRef.current = fetchPdf;
 
   // Accès : admin / gratuit → direct ; déjà payé → 1 usage consommé à la génération
@@ -70,9 +72,10 @@ const BackendPdfPanel = ({ fetchPdf, ready = true, storeKey = null, filename, ti
       if (!cancelled) setFromStore(false);
       return res;
     });
+    fromStoreRef.current = false;
     const load = storedToken
       ? fetchStoredReport(storedToken)
-          .then((res) => { if (!cancelled) setFromStore(true); return res; })
+          .then((res) => { fromStoreRef.current = true; if (!cancelled) setFromStore(true); return res; })
           .catch((err) => {
             // expiré / autre compte : on oublie le jeton et on régénère
             console.warn('Stored PDF unavailable, regenerating:', err.response?.status || err);
@@ -87,8 +90,15 @@ const BackendPdfPanel = ({ fetchPdf, ready = true, storeKey = null, filename, ti
         if (cancelled || !res) return;
         url = URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
         setPdfUrl(url);
+        if (feature && !fromStoreRef.current) paid.refresh();
       })
       .catch(async (err) => {
+        // Le serveur demande un paiement (accès expiré ou usages épuisés) : carte de paiement
+        if (err?.response?.status === 402 && feature) {
+          if (!cancelled) { setUnlocked(false); setStoredToken(null); autoConsumed.current = true; }
+          paid.refresh();
+          return;
+        }
         console.error('❌ PDF generation failed:', err);
         const msg = await readBlobError(err);
         if (!cancelled) setError(msg);

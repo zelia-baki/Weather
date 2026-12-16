@@ -37,16 +37,27 @@ describe('Paid report panel', () => {
     await act(async () => { fireEvent.click(screen.getByText('simulate paid')); });
     await screen.findByText('pdf shown');
     expect(fetchPdf).toHaveBeenCalledTimes(1);
-    expect(axiosInstance.post).toHaveBeenCalledWith('/api/payments/consume/reportcarbon');
+    expect(axiosInstance.post).not.toHaveBeenCalled();   // the server counts the use
   });
 
-  it('already paid: generates directly, counting one use', async () => {
+  it('already paid: generates directly; the server counts the use', async () => {
     mockApi(true);
     const fetchPdf = vi.fn(async () => ({ data: 'x', headers: {} }));
     render(<BackendPdfPanel fetchPdf={fetchPdf} title="Carbon" feature="reportcarbon" />);
     await screen.findByText('pdf shown');
-    expect(axiosInstance.post).toHaveBeenCalledTimes(1);
+    expect(axiosInstance.post).not.toHaveBeenCalled();
     expect(fetchPdf).toHaveBeenCalledTimes(1);
+  });
+
+  it('server says payment required (402): the payment card comes back', async () => {
+    mockApi(true);
+    const fetchPdf = vi.fn(async () => { const e = new Error('402'); e.response = { status: 402, data: {} }; throw e; });
+    render(<BackendPdfPanel fetchPdf={fetchPdf} title="Carbon" feature="reportcarbon" />);
+    // the access check now says no access
+    axiosInstance.get.mockImplementation(async (url) => (url.startsWith('/api/feature/price')
+      ? { data: [{ feature_name: 'reportcarbon', default_currency: 'UGX', prices: { UGX: 1000 } }] }
+      : url.includes('my-access') ? { data: [] } : { data: { access: false } }));
+    expect(await screen.findByRole('button', { name: /Generate the report · 1,000 UGX/ })).toBeInTheDocument();
   });
 
   it('free report (no feature): unchanged', async () => {
