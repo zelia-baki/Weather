@@ -1,7 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import axiosInstance from '../../axiosInstance';
 import Swal from 'sweetalert2';
+import PaymentModal from '../Payment/PaymentModal';
+import { auctionDepositProvider } from '../Payment/paymentProviders';
 import { INK, GREEN, CLAY, SAND, BORDER, RUST, mono, sans, serif } from '../Shop/storefront';
 
 import { accent } from '../Shop/storefront';
@@ -104,6 +106,10 @@ const AuctionAccessPanel = ({ auction, registration, onChange }) => {
   const [busy, setBusy] = useState(false);
   // Nkusu buyer profile (/buyers): a verified one registers in one click.
   const [member, setMember] = useState(null);
+  // Caution : Mobile Money ou carte, dans la fenêtre de paiement commune
+  const [depositOpen, setDepositOpen] = useState(false);
+  const depositProvider = useMemo(
+    () => (registration?.id ? auctionDepositProvider(registration.id) : null), [registration?.id]);
   const isIndividual = form.buyer_type === 'individual';
 
   useEffect(() => {
@@ -182,18 +188,11 @@ const AuctionAccessPanel = ({ auction, registration, onChange }) => {
     }
   };
 
-  const payDeposit = async () => {
-    setBusy(true);
+  const reloadRegistration = async () => {
     try {
-      const { data } = await axiosInstance.post(
-        `/api/auction/registrations/${registration.id}/pay-deposit`,
-        { phone_number: registration.contact_phone, email: registration.contact_email });
-      if (data.payment_url) window.location.href = data.payment_url;
-    } catch (err) {
-      Swal.fire({ icon: 'error', title: 'Payment could not start',
-        text: err.response?.data?.msg || err.response?.data?.error || 'Please try again.' });
-      setBusy(false);
-    }
+      const { data } = await axiosInstance.get(`/api/auction/auctions/${auction.id}/registration`);
+      if (data.registration) onChange(data.registration);
+    } catch { /* la page se rafraîchira au prochain chargement */ }
   };
 
   const btn = (primary) => ({
@@ -414,10 +413,25 @@ const AuctionAccessPanel = ({ auction, registration, onChange }) => {
           lots. It is refunded in full after the auction, unless you win a lot and do not pay
           for it.
         </p>
-        <button onClick={payDeposit} disabled={busy}
-          style={{ ...btn(true), background: busy ? 'rgba(138,90,53,0.5)' : CLAY }}>
-          {busy ? 'Redirecting…' : `Pay ${fmt(registration.deposit_amount)} ${registration.deposit_currency}`}
+        <button onClick={() => setDepositOpen(true)}
+          style={{ ...btn(true), background: CLAY }}>
+          Pay the deposit · {fmt(registration.deposit_amount)} {registration.deposit_currency}
         </button>
+        <p style={{ ...sans, fontSize: 12, color: 'rgba(43,30,21,0.5)', margin: '10px 0 0' }}>
+          Mobile Money (MTN, Airtel) or card · refundable
+        </p>
+        <PaymentModal variant="storefront"
+          isOpen={depositOpen}
+          onClose={() => { setDepositOpen(false); reloadRegistration(); }}
+          title={`${auction.name} · refundable deposit`}
+          prices={{ [registration.deposit_currency]: registration.deposit_amount }}
+          defaultCurrency={registration.deposit_currency}
+          note="Refunded in full after the auction, unless you win a lot and do not pay for it."
+          phone={registration.contact_phone || ''}
+          email={registration.contact_email || ''}
+          provider={depositProvider}
+          onSuccess={reloadRegistration}
+        />
       </Shell>
     );
   }

@@ -208,3 +208,89 @@ export const subscriptionCheckoutProvider = (subscription, createdRef, onCreated
 //   Payer une livraison existante, depuis la page de l'abonnement.
 export const subscriptionDeliveryProvider = (token, orderId) =>
   subscriptionProvider((payment_method, args) => payDelivery(token, orderId, payment_method, args));
+// ── Enchères : caution (/api/auction/registrations/<id>/pay-deposit) ───────
+//   Mobile Money (UGX, converti par le backend) ou carte DPO.
+export const auctionDepositProvider = (registrationId) => {
+  const start = async (payment_method, { phone, email }) => {
+    const res = await axiosInstance.post(`/api/auction/registrations/${registrationId}/pay-deposit`,
+      { payment_method, phone_number: phone, email });
+    if (!res.data?.success) throw new Error(res.data?.error || res.data?.msg || "Payment could not be started");
+    return res.data;
+  };
+  return {
+    mobileMoneyCurrencies: ["UGX"],
+    async startMobileMoney(args) {
+      const data = await start("mobile_money", args);
+      return { ref: data.txn_id, message: data.msg };
+    },
+    async checkMobileMoney(txnId) {
+      return statusOf(await axiosInstance.get(`/api/auction/deposit/mobile/status/${txnId}`));
+    },
+    async startCard(args) {
+      const data = await start("dpo", args);
+      return { url: data.payment_url, ref: data.trans_token };
+    },
+    async checkCard(transToken) {
+      return statusOf(await axiosInstance.get(`/api/auction/deposit/verify/${transToken}`));
+    },
+  };
+};
+
+// ── Commande existante à payer : lot remporté aux enchères, ou commande
+//   boutique restée en attente (/api/auction/orders/<id>/pay, même vérification
+//   que la boutique).
+export const orderPaymentProvider = (orderId) => {
+  const start = async (payment_method, { phone, email }) => {
+    const res = await axiosInstance.post(`/api/auction/orders/${orderId}/pay`,
+      { payment_method, phone_number: phone, email });
+    if (!res.data?.success) throw new Error(res.data?.error || res.data?.msg || "Payment could not be started");
+    return res.data;
+  };
+  return {
+    mobileMoneyCurrencies: ["UGX"],
+    async startMobileMoney(args) {
+      const data = await start("mobile_money", args);
+      return { ref: data.txn_id, message: data.msg };
+    },
+    async checkMobileMoney(txnId) {
+      return statusOf(await axiosInstance.get(`/api/ecommerce/checkout/mobile/status/${txnId}`));
+    },
+    async startCard(args) {
+      const data = await start("dpo", args);
+      return { url: data.payment_url, ref: data.trans_token };
+    },
+    async checkCard(transToken) {
+      return statusOf(await axiosInstance.get(`/api/ecommerce/checkout/verify/${transToken}`));
+    },
+  };
+};
+
+// ── 2tume : détail payant d'un reçu d'entrepôt (/api/receipts/verify/<serial>/pay)
+//   Pas de compte : la clé d'accès (txn_id ou jeton DPO) ouvre le détail.
+//   onKey(key) est appelé dès que le paiement est lancé, pour la garder.
+export const receiptVerificationProvider = (serial, onKey) => {
+  const start = async (payment_method, { phone, email, currency }) => {
+    const res = await axiosInstance.post(`/api/receipts/verify/${encodeURIComponent(serial)}/pay`,
+      { payment_method, phone_number: phone, email, currency });
+    if (!res.data?.success) throw new Error(res.data?.error || "Payment could not be started");
+    onKey?.(res.data.access_key);
+    return res.data;
+  };
+  return {
+    mobileMoneyCurrencies: ["UGX"],
+    async startMobileMoney(args) {
+      const data = await start("mobile_money", args);
+      return { ref: data.txn_id, message: data.msg };
+    },
+    async checkMobileMoney(txnId) {
+      return statusOf(await axiosInstance.get(`/api/payments/status/${txnId}`));
+    },
+    async startCard(args) {
+      const data = await start("dpo", args);
+      return { url: data.payment_url, ref: data.trans_token };
+    },
+    async checkCard(transToken) {
+      return statusOf(await axiosInstance.get(`/api/payments/dpo/verify/${transToken}`));
+    },
+  };
+};

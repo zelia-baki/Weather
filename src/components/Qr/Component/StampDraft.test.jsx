@@ -72,7 +72,10 @@ describe('Payment types', () => {
     expect(paymentLabel('mobilemoney')).toBe('Mobile Money (MTN / Airtel)');
     expect(paymentLabel('visa')).toBe('Card (Visa / Mastercard)');
     expect(balanceOf(1000, { payment_type: 'down_payment', down_payment_amount: '300' })).toBe('700.00');
-    expect(balanceOf(1000, { payment_type: 'cash', down_payment_amount: '300' })).toBe('0.00');
+    expect(balanceOf(1000, { payment_type: 'cash', down_payment_amount: '300' })).toBe('700.00');
+    expect(balanceOf(1000, { payment_type: 'cash' })).toBe('0.00');
+    expect(balanceOf(1000, { payment_type: 'credit' })).toBe('1000.00');
+    expect(balanceOf(1000, { payment_type: 'credit', down_payment_amount: '1500' })).toBe('0.00');
   });
 });
 

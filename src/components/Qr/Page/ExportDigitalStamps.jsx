@@ -5,6 +5,8 @@ import { AlertTriangle } from "lucide-react";
 import FormNavigation from "../Component/FormNavigation";
 import FormStep from "../Component/FormStep";
 import ReceiptPreview from "../Component/ReceiptPreview";
+import usePaidFeature from "../../../hooks/usePaidFeature";
+import { PAID } from "../../Payment/paidFeatures";
 import useStampForm from "../Component/useStampForm";
 import { useFarmerGroups, lotGroups } from "../Component/farmKeys";
 import { createExportFormSteps, exportStepNames } from "../Component/exportStepsConfig";
@@ -154,10 +156,12 @@ const ExportDigitalStamps = () => {
   };
 
   const handleSubmit = () => f.generate(generateQrData(formData));
-  const handleDownloadPDF = () => f.downloadPdf({
+  // Export payant (feature « qrexport ») : on paie sur le bouton, le PDF part ensuite
+  const paid = usePaidFeature(PAID.QR_EXPORT, { title: "Export stamps (PDF receipts)" });
+  const handleDownloadPDF = () => paid.run(() => f.downloadPdf({
     description: "Digital receipt for export transaction.",
     filename: (n) => `export_receipts_${n}.pdf`,
-  });
+  }));
 
   return (
     <StampWorkspace type="export" title="Export stamps" stepNames={exportStepNames}
@@ -167,6 +171,9 @@ const ExportDigitalStamps = () => {
           qrData={qrData}
           onDownloadPDF={handleDownloadPDF}
           isDownloading={f.isDownloading}
+          downloadPrice={paid.locked ? paid.priceLabel : null}
+          downloadTerms={paid.terms}
+          downloadIncluded={paid.includedText}
           downloadError={f.downloadError}
           traceHashes={f.traceHashes}
           formData={formData}
@@ -225,6 +232,7 @@ const ExportDigitalStamps = () => {
                 isStepValid={f.isStepValid(formSteps[currentStep])}
               />
       </StampFormCard>
+      {paid.modal}
     </StampWorkspace>
   );
 };

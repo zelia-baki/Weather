@@ -1,10 +1,12 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import axiosInstance from '../../axiosInstance';
 import Swal from 'sweetalert2';
 import { SpecStrip, TastingNotes, StoryBlocks, ProofPanel } from '../Shop/ProductStory';
 import { LotPlaceholder } from '../Shop/LotCard';
 import FromThePlot from '../Shop/FromThePlot';
+import PaymentModal from '../Payment/PaymentModal';
+import { orderPaymentProvider } from '../Payment/paymentProviders';
 import {
   BG, WHITE, SAND, INK, GREEN, GREEN_HOVER, CLAY, BORDER, MUTED, FAINT, GREEN_TINT, BROWN_TINT,
   EASE, mono, sans, serif,
@@ -70,6 +72,51 @@ const Countdown = ({ endsAt, offsetMs }) => {
 };
 
 // ── Bidding card ─────────────────────────────────────────────────────────────
+// ── Lot remporté : payer sur place (Mobile Money ou carte) ───────────────────
+const WonLotPanel = ({ order, onPaid }) => {
+  const [open, setOpen] = useState(false);
+  const provider = useMemo(() => orderPaymentProvider(order.id), [order.id]);
+  const paid = !['pending', 'payment_failed'].includes(order.status);
+  const due = order.payment_due_at ? new Date(order.payment_due_at) : null;
+  const late = due && due < new Date();
+  return (
+    <div style={{ marginTop: 18, padding: '20px 22px', borderRadius: 18, background: paid ? GREEN_TINT : WHITE,
+      border: `1px solid ${paid ? 'transparent' : GREEN}` }}>
+      <p style={{ ...sans, fontSize: 12, letterSpacing: 1.4, textTransform: 'uppercase', color: GREEN, margin: '0 0 6px', fontWeight: 700 }}>
+        {paid ? 'Paid · thank you' : 'You won this lot'}
+      </p>
+      <p style={{ ...serif, fontSize: 28, color: INK, margin: '0 0 6px', fontWeight: 600 }}>
+        {fmt(order.total_amount)} {order.currency}
+      </p>
+      {!paid && due && (
+        <p style={{ ...sans, fontSize: 13.5, color: late ? '#b42318' : MUTED, margin: '0 0 16px' }}>
+          {late ? 'Payment deadline passed on ' : 'Pay before '}
+          {due.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+          {late ? '. Pay now to keep the lot.' : ' to keep the lot.'}
+        </p>
+      )}
+      {paid ? (
+        <Link to="/shop/orders" style={{ ...sans, fontSize: 14, color: GREEN, fontWeight: 600, textDecoration: 'none' }}>See my orders →</Link>
+      ) : (
+        <>
+          <button type="button" onClick={() => setOpen(true)}
+            style={{ ...sans, width: '100%', padding: '15px 20px', borderRadius: 100, border: 'none', background: GREEN,
+              color: '#fff', fontWeight: 600, fontSize: 15, cursor: 'pointer' }}>
+            Pay now · {fmt(order.total_amount)} {order.currency}
+          </button>
+          <p style={{ ...sans, fontSize: 12, color: FAINT, textAlign: 'center', margin: '10px 0 0' }}>
+            Mobile Money (MTN, Airtel) or card
+          </p>
+          <PaymentModal variant="storefront" isOpen={open} onClose={() => { setOpen(false); onPaid(); }}
+            title={`Auction lot · order #${order.id}`}
+            prices={{ [order.currency]: order.total_amount }} defaultCurrency={order.currency}
+            provider={provider} onSuccess={onPaid} />
+        </>
+      )}
+    </div>
+  );
+};
+
 const BidPanel = ({ lot, myStatus, onPlaced }) => {
   const [mode, setMode] = useState('manual');   // 'manual' | 'auto'
   const [amount, setAmount] = useState(lot.next_min_bid);
@@ -122,6 +169,10 @@ const BidPanel = ({ lot, myStatus, onPlaced }) => {
       setBusy(false);
     }
   };
+
+  if (!lot.is_open && myStatus?.won_order) {
+    return <WonLotPanel order={myStatus.won_order} onPaid={onPlaced} />;
+  }
 
   if (!lot.is_open) {
     return (

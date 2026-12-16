@@ -129,6 +129,7 @@ const buildMenus = (isAdmin, role, permissions = {}, hasWbii = false) => {
       show: isAll,
       items: [
         { label: "Dashboard",      href: "/userDash",      Icon: MdDashboard },
+        { label: "My purchases",   href: "/mypurchases",   Icon: TbTag },
         ...(isAdmin || hasWbii ? [{ label: "WBII Dashboard", href: "/wbiidashboard", Icon: TbChartBar }] : []),
         ...(isAdmin ? [{ label: "Admin Blog", href: "/blogadmin", Icon: FaFileContract }] : []),
         { label: "Public Blog",    href: "/blogpublic",    Icon: FaFileContract },

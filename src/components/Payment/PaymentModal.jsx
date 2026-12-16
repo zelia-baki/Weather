@@ -5,6 +5,7 @@ import { Dialog } from "@headlessui/react";
 import { motion } from "framer-motion";
 import { showCybersourceCheckout, cybersourceErrorText } from "./cybersourceCheckout";
 import { IS_TUME } from "../../brand";
+import { normalizePhone, operatorOf } from "./phone";
 
 // =============================================================================
 //  PaymentModal — LE composant de paiement de toute l'application.
@@ -84,6 +85,15 @@ const normalizeStatus = (s) => {
   if (v === "paid" || v.includes("success") || v.includes("confirmed")) return "paid";
   if (v.includes("fail") || v.includes("reject") || v.includes("declin")) return "failed";
   return "pending";
+};
+
+// Dernier numéro / e-mail utilisés, pour ne pas les retaper à chaque paiement
+const CONTACT_KEY = "nk_pay_contact";
+const savedContact = () => {
+  try { return JSON.parse(localStorage.getItem(CONTACT_KEY)) || {}; } catch { return {}; }
+};
+const saveContact = (phone, email) => {
+  try { localStorage.setItem(CONTACT_KEY, JSON.stringify({ phone, email })); } catch { /* stockage indisponible */ }
 };
 
 const errorText = (err) => err?.response?.data?.error || err?.message || "Something went wrong.";
@@ -286,15 +296,19 @@ export default function PaymentModal({
   provider = {},
   onSuccess,
   returnPath = null,     // carte : DPO s'ouvre dans cet onglet puis y revient (voir utils/paymentReturn)
+  afterNote = null,      // ligne sous le reçu : où retrouver l'achat plus tard
   variant = "default",   // "storefront" : habillage boutique (crème, marron, vert) — voir STOREFRONT_SKIN
 }) {
   const store = variant === "storefront";
   const prices = priceMap || NO_PRICES;
+  const startPhone = initialPhone || (lockPhone ? "" : savedContact().phone || "");
+  const startEmail = initialEmail || savedContact().email || "";
   // step : 'method' | 'details' | 'waiting' | 'success' | 'failed'
   const [step, setStep] = useState("method");
   const [method, setMethod] = useState(null);         // 'mobile' | 'card' | 'cybersource'
-  const [phone, setPhone] = useState(initialPhone);
-  const [email, setEmail] = useState(initialEmail);
+  const [phone, setPhone] = useState(startPhone);
+  const [email, setEmail] = useState(startEmail);
+  const [paidWith, setPaidWith] = useState(null);     // récapitulatif affiché après paiement
   const [currency, setCurrency] = useState(defaultCurrency || Object.keys(prices)[0] || "");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -380,7 +394,7 @@ export default function PaymentModal({
   useEffect(() => {
     if (isOpen) {
       setStep("method"); setMethod(null); setMessage(""); setCardUrl(null); setBusy(false);
-      setPhone(initialPhone); setEmail(initialEmail); setCybsSession(null);
+      setPhone(startPhone); setEmail(startEmail); setCybsSession(null); setPaidWith(null);
       setReference(null); setAttempts(0); setChecking(false);
     }
     return () => { stopPolling(); pollCfg.current = null; };
@@ -402,6 +416,7 @@ export default function PaymentModal({
       icon: PHONE,
       title: "Mobile Money",
       text: "MTN or Airtel. A payment request pops up on your phone: just enter your PIN.",
+      recommended: true,
       disabledReason: mobileAmount != null ? null
         : (pricedMobile || quoteReady || prices[quoteBase] == null)
           ? "Not available right now. Please use Card or Mobile Money (DPO)."
@@ -456,6 +471,7 @@ export default function PaymentModal({
 
     if (status === "paid") {
       pollCfg.current = null;
+      setPaidWith({ method, amount: amountFor(method), currency: currencyFor(method), ref: referenceOf(cfg.ref) });
       setStep("success");
       onSuccess?.({ method, ref: cfg.ref });
     } else if (status === "failed") {
@@ -507,8 +523,11 @@ export default function PaymentModal({
   const startMobile = async (e) => {
     e.preventDefault();
     setBusy(true); setMessage("");
+    const number = lockPhone ? phone : normalizePhone(phone);
+    setPhone(number);
     try {
-      const { ref, message: msg } = await provider.startMobileMoney({ phone, email, currency: mobileCurrency });
+      const { ref, message: msg } = await provider.startMobileMoney({ phone: number, email, currency: mobileCurrency });
+      if (!lockPhone) saveContact(number, email);
       setMessage(msg || "");
       setStep("waiting");
       poll(provider.checkMobileMoney, ref, MOBILE_POLL_MS, MOBILE_MAX_MS,
@@ -525,6 +544,7 @@ export default function PaymentModal({
     setBusy(true); setMessage("");
     try {
       const { url, ref } = await provider.startCard({ phone, email, currency });
+      if (!lockPhone) saveContact(phone, email);
       if (returnPath) {
         // Même onglet : au retour, /payment/success renvoie à returnPath, qui
         // vérifie le paiement et génère le rapport lui-même.
@@ -588,6 +608,7 @@ export default function PaymentModal({
       if (!alive()) return;
       const s = normalizeStatus(status);
       if (s === "paid") {
+        setPaidWith({ method: "cybersource", amount: cybsAmount, currency: cybsCurrency, ref: run });
         setStep("success");
         onSuccess?.({ method: "cybersource", ref: run });
       } else {
@@ -618,6 +639,8 @@ export default function PaymentModal({
 
   const stepIndex = { method: 0, details: 1, cardform: 2, waiting: 2, pending: 2, success: 3, failed: 2 }[step];
   const phoneValid = phone.replace(/\D/g, "").length >= 9;
+  const operator = operatorOf(phone);
+  const METHOD_NAMES = { mobile: "Mobile Money", card: "Card / DPO", cybersource: "Card" };
 
   // ── Rendu ───────────────────────────────────────────────────────────────
   return (
@@ -672,7 +695,10 @@ export default function PaymentModal({
                       </span>
                       <span className="flex-1">
                         <span className="flex items-center gap-2 font-semibold text-gray-900">
-                          {m.title}
+                          <span>{m.title}</span>
+                          {m.recommended && !disabled && (
+                            <span className="text-[10px] uppercase bg-green-100 text-green-800 px-1.5 py-0.5 rounded">Fastest</span>
+                          )}
                           {m.badge && (
                             <span className="text-[10px] uppercase bg-yellow-100 text-yellow-800 px-1.5 py-0.5 rounded">
                               {m.badge}
@@ -681,10 +707,16 @@ export default function PaymentModal({
                         </span>
                         <span className="block text-xs text-gray-500 mt-0.5">{m.disabledReason || m.text}</span>
                       </span>
+                      {!disabled && amountFor(m.key) != null && (
+                        <span className="text-sm font-semibold text-gray-900 whitespace-nowrap">{formatAmount(amountFor(m.key), currencyFor(m.key))}</span>
+                      )}
                       {!disabled && <Icon d={CHEVRON} className="w-4 h-4 text-gray-400" />}
                     </button>
                   );
                 })}
+                <p className="pt-1 flex items-center justify-center gap-1.5 text-xs text-gray-400">
+                  <Icon d={LOCK} className="w-3.5 h-3.5" /> Secure payment · you only pay once it is confirmed
+                </p>
               </div>
             )}
 
@@ -697,10 +729,18 @@ export default function PaymentModal({
                   "Tap “Send request”: a prompt appears on that phone.",
                   "Enter your Mobile Money PIN to approve. This page updates by itself.",
                 ]} />
-                <Field label="Mobile Money number" hint="Country code included, e.g. 256772123456">
-                  <input type="tel" className={inputCls} value={phone} required
-                    placeholder="256XXXXXXXXX" disabled={lockPhone || busy}
-                    onChange={(e) => setPhone(e.target.value)} />
+                <Field label="Mobile Money number" hint="MTN or Airtel, e.g. 0772 123 456 or 256772123456">
+                  <div className="relative">
+                    <input type="tel" inputMode="tel" autoComplete="tel" className={`${inputCls} pr-28`} value={phone} required
+                      placeholder="0772 123 456" disabled={lockPhone || busy}
+                      onChange={(e) => setPhone(e.target.value)}
+                      onBlur={() => !lockPhone && setPhone((p) => normalizePhone(p) || p)} />
+                    {operator && (
+                      <span className={`absolute right-2 top-1/2 -translate-y-1/2 rounded-md border px-2 py-0.5 text-xs font-semibold ${operator.cls}`}>
+                        {operator.name}
+                      </span>
+                    )}
+                  </div>
                 </Field>
                 {message && <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg p-2">{message}</p>}
                 <button type="submit" disabled={busy || !phoneValid || amountFor("mobile") == null}
@@ -922,6 +962,21 @@ export default function PaymentModal({
                 </div>
                 <p className="font-semibold text-gray-900 text-lg">Payment received</p>
                 <p className="text-sm text-gray-600">Thank you! Your payment is confirmed.</p>
+                {paidWith && (
+                  <dl className="rounded-xl bg-gray-50 p-3 text-sm text-left grid grid-cols-2 gap-y-1">
+                    <dt className="text-gray-500">Paid for</dt><dd className="text-right font-medium text-gray-900">{title}</dd>
+                    {paidWith.amount != null && (<>
+                      <dt className="text-gray-500">Amount</dt>
+                      <dd className="text-right font-medium text-gray-900">{formatAmount(paidWith.amount, paidWith.currency)}</dd>
+                    </>)}
+                    <dt className="text-gray-500">Method</dt><dd className="text-right font-medium text-gray-900">{METHOD_NAMES[paidWith.method] || paidWith.method}</dd>
+                    {paidWith.ref && (<>
+                      <dt className="text-gray-500">Reference</dt>
+                      <dd className="text-right font-mono text-xs text-gray-700 break-all">{paidWith.ref}</dd>
+                    </>)}
+                  </dl>
+                )}
+                {afterNote && <p className="text-xs text-gray-500">{afterNote}</p>}
                 <button type="button" onClick={onClose}
                   className="w-full bg-gray-900 text-white py-3 rounded-xl font-semibold">
                   Continue

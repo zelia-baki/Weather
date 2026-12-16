@@ -155,6 +155,9 @@ import { MembershipPage, MembershipApply } from './components/Membership/Members
 
 
 import SubscribeCheckout from './components/Shop/SubscribeCheckout.jsx';
+import MyOrders from './components/Shop/MyOrders.jsx';
+import MyPurchases from './components/Payment/MyPurchases.jsx';
+import ReceiptVerify from './components/Shop/ReceiptVerify.jsx';
 import MySubscription from './components/Shop/MySubscription.jsx';
 import SubscriptionManager from './components/Ecommerce/SubscriptionManager.jsx';
 // PAYS //////
@@ -394,6 +397,7 @@ const layoutRoutes = [
   // Dashboard de tout le système (vue d'ensemble /api/dashboard/overview) ; l'ancien reste accessible
   { path: '/userDash', component: <SystemDashboard />, roles: ROLES.ALL },
   { path: '/userDash/classic', component: <UserDash />, roles: ROLES.ALL },
+  { path: '/mypurchases', component: <MyPurchases />, roles: ROLES.ALL },
   { path: '/alertmessage', component: <AlertMessaging />, roles: ROLES.ALL },
 
   // EUDR
@@ -490,6 +494,8 @@ function App() {
           <Route path="payment/error"     element={<PaymentError />} />
           <Route path="subscribe/:id" element={<SubscribeCheckout />} />
           <Route path="subscription/:token" element={<MySubscription />} />
+          {/* Mes commandes : boutique et lots remportés, payables ici */}
+          <Route path="orders" element={<MyOrders />} />
         </Route>
 
         <Route element={<ShopLayout />}>
@@ -511,6 +517,11 @@ function App() {
         <Route element={<ShopLayout />}>
           {/* Public page of a QR receipt: the printed QR only holds this link */}
           <Route path="/trace/:hash"    element={<QrTrace />} />
+          {/* Reçus d'entrepôt : vérification gratuite, détail payant */}
+          <Route path="/verify"         element={<ReceiptVerify />} />
+          <Route path="/verify/:serial" element={<ReceiptVerify />} />
+          {/* Menu 2tume « Membership » : la page acheteurs */}
+          <Route path="/membership"     element={<Navigate to="/buyers" replace />} />
         </Route>
         {/*Price region */}
         <Route path="/priceregions" element={<PriceRegionManager />} />

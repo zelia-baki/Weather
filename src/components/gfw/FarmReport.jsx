@@ -18,6 +18,7 @@ import useReportEntityId from '../../hooks/useReportEntityId';
 import Loading from '../main/Loading.jsx';
 import EudrReportSection from '../Guest/components/EudrReportSection.jsx';
 import BackendPdfPanel from './BackendPdfPanel.jsx';
+import { PAID } from '../Payment/paidFeatures';
 
 // ── Spinner ──────────────────────────────────────────────────────────────────
 const Spinner = () => (
@@ -173,6 +174,13 @@ const FarmReport = ({ farmId: farmIdProp } = {}) => {
           title="EUDR Compliance Report"
           accent="blue"
           waitingLabel="Generating your EUDR report…"
+          feature={PAID.FARM_REPORT}
+          paywall={{
+            title: 'EUDR Compliance Report',
+            description: `Deforestation check of farm ${farmInfo?.farm_id || farmId} against the EU regulation (EUDR).`,
+            perks: ['Tree cover loss and RADD alerts since 2020', 'Protected areas and deforestation risk', 'PDF for buyers and auditors'],
+            action: 'Generate the report',
+          }}
         />
       </div>
     </>

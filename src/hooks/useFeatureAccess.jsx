@@ -3,7 +3,7 @@ import { jwtDecode } from "jwt-decode";
 import axiosInstance from "../axiosInstance";
 
 // ─── Helper : vérifie si le token courant est admin ───────────────────────────
-const isCurrentUserAdmin = () => {
+export const isCurrentUserAdmin = () => {
   try {
     const token = localStorage.getItem('token');
     if (!token) return false;

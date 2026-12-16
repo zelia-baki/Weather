@@ -59,7 +59,7 @@ export function SendPaymentModal({
     <PaymentModal
       isOpen={isOpen}
       onClose={onClose}
-      title={title || FEATURE_TITLES[featureName] || featureName}
+      title={title || priceInfo?.label || FEATURE_TITLES[featureName] || featureName}
       prices={priceInfo ? priceInfo.prices || {} : null}
       defaultCurrency={priceInfo?.default_currency}
       note={priceInfo?.duration_days ? `Access for ${priceInfo.duration_days} days` : null}
@@ -69,6 +69,7 @@ export function SendPaymentModal({
       provider={provider}
       onSuccess={handleSuccess}
       returnPath={returnPath}
+      afterNote={localStorage.getItem("token") ? "Paid already? Find it any time in Dashboard › My purchases." : null}
     />
   );
 }

@@ -24,6 +24,12 @@ export const paymentLabel = (value) => {
   return PAYMENT_TYPES.find((p) => p.value === v)?.label || String(value).replace(/_/g, " ");
 };
 
-/** Solde dû : montant − acompte en crédit / acompte, 0 sinon. */
+/** Un acompte a-t-il été saisi ? */
+const downPaymentOf = (data) => parseFloat(data.down_payment_amount) || 0;
+
+/** Acompte et solde à afficher : crédit / acompte, ou un acompte saisi avec n'importe quel mode. */
+export const hasBalance = (data) => isOnCredit(data.payment_type) || downPaymentOf(data) > 0;
+
+/** Solde dû : montant − acompte (jamais négatif) dès qu'il y a crédit ou acompte, 0 sinon. */
 export const balanceOf = (total, data) =>
-  (isOnCredit(data.payment_type) ? total - (parseFloat(data.down_payment_amount) || 0) : 0).toFixed(2);
+  (hasBalance(data) ? Math.max(0, total - downPaymentOf(data)) : 0).toFixed(2);

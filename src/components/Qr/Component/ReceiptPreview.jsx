@@ -1,7 +1,7 @@
 import React from "react";
 import { MapPin } from "lucide-react";
 import { traceUrl } from "./downloadReceiptsPdf";
-import { isOnCredit, paymentLabel } from "./paymentTypes";
+import { hasBalance, paymentLabel } from "./paymentTypes";
 import { useFarmRings, useFarmerGroups, groupName } from "./farmKeys";
 import AlignFarmPoint from "./AlignFarmPoint";
 import { forgetFarmRing } from "./farmKeys";
@@ -36,6 +36,9 @@ const ReceiptPreview = ({
   ring       = null, // contour à dessiner (Conservation : la forêt) [{ lat, lng }…]
   ringLabel  = "",
   onFarmReload = null, // (index) => relit la ferme après l'alignement de son point
+  downloadPrice = null, // export payant pas encore payé : « 1,000 UGX » sur le bouton
+  downloadTerms = null, // ce que donne le paiement : « 10 days of access »
+  downloadIncluded = null, // déjà payé : « Included in your purchase · 3 uses left »
 }) => {
   const districtName = (id) => districts.find((d) => String(d.id) === String(id))?.name || id;
 
@@ -250,7 +253,7 @@ const ReceiptPreview = ({
                   <div className="text-right font-bold text-teal-700">{formData.total_value || "—"} UGX</div>
                   <div className="text-gray-500">Payment Type</div>
                   <div className="text-right font-semibold">{paymentLabel(formData.payment_type) || "—"}</div>
-                  {isOnCredit(formData.payment_type) && (
+                  {hasBalance(formData) && (
                     <>
                       <div className="text-gray-500">Down Payment</div>
                       <div className="text-right font-semibold">{formData.down_payment_amount || "0"} UGX</div>
@@ -270,7 +273,7 @@ const ReceiptPreview = ({
                   <div className="text-right font-bold text-teal-700">{formData.total_price || "—"} UGX</div>
                   <div className="text-gray-500">Payment Type</div>
                   <div className="text-right font-semibold">{paymentLabel(formData.payment_type) || "—"}</div>
-                  {isOnCredit(formData.payment_type) && (
+                  {hasBalance(formData) && (
                     <>
                       <div className="text-gray-500">Down Payment</div>
                       <div className="text-right font-semibold">{formData.down_payment_amount || "0"} UGX</div>
@@ -343,10 +346,25 @@ const ReceiptPreview = ({
                 </svg>
                 Generating...
               </span>
+            ) : downloadPrice ? (
+              <span className="flex items-center justify-center gap-2">
+                <svg aria-hidden="true" className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                </svg>
+                Pay {downloadPrice} &amp; download PDF
+              </span>
             ) : (
               "Download PDF"
             )}
           </button>
+          {downloadIncluded && !downloadPrice && (
+            <p className="mt-2 text-center text-xs font-medium text-emerald-700">✓ {downloadIncluded}</p>
+          )}
+          {downloadPrice && !isDownloading && (
+            <p className="mt-2 text-center text-xs text-gray-500">
+              Mobile Money (MTN, Airtel) or card{downloadTerms ? ` · ${downloadTerms}` : ""}
+            </p>
+          )}
           {downloadError && (
             <p className="mt-2 text-sm text-red-600" role="alert">{downloadError}</p>
           )}

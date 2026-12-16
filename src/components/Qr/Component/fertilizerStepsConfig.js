@@ -52,7 +52,7 @@ export const createFertilizerFormSteps = (farmBlocks, stores, agroInputType, agr
       storeField(stores),
       { type: "date",   name: "transaction_date", label: "Transaction Date", required: true },
       { type: "number", name: "down_payment_amount", label: "Down Payment (UGX)", required: false,
-        placeholder: "Amount paid now — for Credit / Down payment" },
+        placeholder: "Amount paid now — Balance = Total − Down Payment" },
       { type: "number", name: "balance", label: "Balance (UGX)", readOnly: true,
         placeholder: "Auto-computed: Total Price − Down Payment" },
     ],

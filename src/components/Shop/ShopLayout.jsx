@@ -141,6 +141,12 @@ const ShopHeader = () => {
         </nav>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
+          {localStorage.getItem('token') && (
+            <Link to="/shop/orders" className={night ? 'shop-link-night' : 'shop-link'}
+              style={{ ...sans, fontSize: 13.5, textDecoration: 'none', color: night ? '#fff' : INK, whiteSpace: 'nowrap' }}>
+              My orders
+            </Link>
+          )}
           <CartButton night={night} />
           <button onClick={() => setOpen(o => !o)} aria-label="Menu" aria-expanded={open}
             className="shop-nav-toggle"
@@ -203,7 +209,7 @@ const ShopFooter = () => (
             // Nkusu: the shop lives under the platform; one link back to nkusu.com.
             ...(BRAND.landingIsShop ? [] : [['Nkusu platform', '/']]),
             ...(STORE_NAV.some(n => n.to === '/shop/ourstory') ? [] : [['Our story', '/shop/ourstory']]),
-            ['Contact', '/contactus'], ['Sign in', '/login']]} />
+            ['My orders', '/shop/orders'], ['Contact', '/contactus'], ['Sign in', '/login']]} />
           <FooterColumn title="Legal" links={[['Privacy Policy', '/privacy'], ['Terms and Conditions', '/terms']]} />
         </div>
       </div>
