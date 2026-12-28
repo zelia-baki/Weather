@@ -20,8 +20,12 @@ const DENSE_RATIO = 1.25; // au-delà : plus serré que l'espacement conseillé
 const positive = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : null; };
 
 export const isCoffee = (cropName) => /coffee|café/i.test(cropName || '');
-export const coffeeType = (cropName) => (
-  !isCoffee(cropName) ? null : /robusta/i.test(cropName) ? 'robusta' : /arabica/i.test(cropName) ? 'arabica' : null);
+/** 'robusta' | 'arabica' ; null pour une autre culture ou un mélange (« Coffee Robusta+Arabica »). */
+export const coffeeType = (cropName) => {
+  if (!isCoffee(cropName)) return null;
+  const found = Object.keys(COFFEE).filter((t) => cropName.toLowerCase().includes(t));
+  return found.length === 1 ? found[0] : null;
+};
 
 /** Vide accepté ; sinon entre 0,5 et 10 m. */
 export const spacingValid = (v) => v === '' || v == null || (Number(v) >= SPACING_MIN && Number(v) <= SPACING_MAX);

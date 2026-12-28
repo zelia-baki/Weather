@@ -15,7 +15,7 @@ export const CoffeeYieldCard = ({ record, cropName, onUse }) => {
     return (
       <p className="rounded-xl border border-dashed border-slate-300 bg-white px-3 py-2 text-xs text-slate-600">
         {coffeeType(cropName) ? 'Enter the land size or the number of trees to estimate the yield per year.'
-          : 'Choose Robusta or Arabica as the crop to estimate the yield per year.'}
+          : 'The yield per year can only be estimated for Robusta or Arabica: record each one separately.'}
       </p>
     );
   }

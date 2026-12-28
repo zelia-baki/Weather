@@ -28,6 +28,7 @@ describe('coffeeYield', () => {
   it('gives nothing for other crops, unknown coffee or missing size', () => {
     expect(est({ number_of_tree: 10 }, 'Cocoa')).toBeNull();
     expect(coffeeType('Coffee')).toBeNull();
+    expect(coffeeType('Coffee Robusta+Arabica')).toBeNull();
     expect(est({ row_spacing_m: 3, tree_spacing_m: 3 })).toBeNull();
   });
   it('checks the spacing range', () => {

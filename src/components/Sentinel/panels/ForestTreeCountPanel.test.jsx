@@ -24,9 +24,10 @@ describe('ForestTreeCountPanel', () => {
     expect(axiosInstance.get).toHaveBeenCalledWith('/api/gfw/forest/7/tree-count');
     expect(screen.getByText('8,000')).toBeInTheDocument();
     expect(screen.getByText(/2019-12-19/)).toBeInTheDocument();
+    expect(screen.getByRole('note')).toHaveTextContent('dates from 2019');
     fireEvent.change(screen.getByLabelText('Between rows'), { target: { value: '3' } });
     fireEvent.change(screen.getByLabelText('Between trees'), { target: { value: '3' } });
-    expect(screen.getByText('10,000')).toBeInTheDocument();
+    expect(screen.getByText('11,111')).toBeInTheDocument(); // 10 ha entiers, pas la canopée
   });
 
   it('keeps the other figures when the map is unavailable', async () => {

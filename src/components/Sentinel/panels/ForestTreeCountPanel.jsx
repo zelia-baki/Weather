@@ -21,6 +21,10 @@ const Figure = ({ title, value, children }) => (
   </div>
 );
 
+// Au-delà, plantations et coupes récentes faussent trop le comptage
+const OLD_IMAGE_YEARS = 3;
+const yearsSince = (date) => (Date.now() - Date.parse(date)) / (365.25 * 24 * 3600 * 1000);
+
 const inputCls = "w-24 border border-slate-300 bg-white px-2 py-1 text-sm text-slate-900";
 
 export default function ForestTreeCountPanel({ entityId }) {
@@ -44,7 +48,9 @@ export default function ForestTreeCountPanel({ entityId }) {
   };
 
   const crowns = data?.crowns;
-  const plantedHa = crowns?.canopy_area_ha ?? data?.area_ha;
+  const oldImage = crowns?.image_date && yearsSince(crowns.image_date) > OLD_IMAGE_YEARS;
+  // Surface entière : la canopée de la carte peut dater d'avant la plantation
+  const plantedHa = data?.area_ha;
   const a = Number(spacing.rows), b = Number(spacing.trees);
   const planted = plantedHa && a >= 0.5 && b >= 0.5 ? Math.round((plantedHa * 10000) / (a * b)) : null;
 
@@ -72,6 +78,11 @@ export default function ForestTreeCountPanel({ entityId }) {
         {data && !loading && !error && (
           <>
             {data.crowns_error && <p role="alert" className="text-sm text-orange-700">{data.crowns_error}</p>}
+            {oldImage && (
+              <p role="note" className="border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                The satellite image dates from {crowns.image_date.slice(0, 4)}. Trees planted or cut since then are not counted: for a recent plantation, use the planting spacing or inventory plots.
+              </p>
+            )}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {crowns && (
                 <Figure title="Tree crowns visible from above" value={n(crowns.count)}>
@@ -92,7 +103,7 @@ export default function ForestTreeCountPanel({ entityId }) {
                   <label>Between trees<input type="number" min="0.5" step="any" value={spacing.trees} className={`${inputCls} block`}
                     onChange={(e) => setSpacing({ ...spacing, trees: e.target.value })} /></label>
                 </div>
-                <p>Trees planted on {n(plantedHa, 2)} ha{crowns ? " of canopy" : ""}, before thinning and losses.</p>
+                <p>Trees planted on {n(plantedHa, 2)} ha (the whole forest), before thinning and losses.</p>
               </Figure>
             </div>
             <p className="text-xs text-slate-600">
