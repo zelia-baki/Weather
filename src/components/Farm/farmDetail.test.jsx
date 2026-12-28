@@ -98,6 +98,28 @@ describe('FarmProperties (farm detail on the right)', () => {
       expect.objectContaining({ farm_id: 'B0001', planting_date: '2026-03-01', actual_yield: '900' })));
   });
 
+  it('estimates the coffee yield from the spacing and saves both', async () => {
+    renderTab('data');
+    await screen.findByText('Coffee Arabica');
+    fireEvent.click(screen.getByRole('button', { name: 'Add data' }));
+    const form = document.querySelector('form');
+    const fill = (label, value) => fireEvent.change(within(form).getByLabelText(label), { target: { value } });
+    fill('Crop *', '4');
+    expect(within(form).queryByLabelText('Between rows (m)')).toBeNull(); // cacao : pas d'espacement café
+    fill('Crop *', '3');
+    fill('Land size (ha)', '1');
+    fill('Between rows (m)', '300');
+    fill('Between trees (m)', '2');
+    fireEvent.submit(form);
+    expect(await screen.findByText('Spacing must be between 0.5 and 10 metres.')).toBeInTheDocument();
+    fill('Between rows (m)', '2.5');
+    expect(within(form).getByText(/2,000 trees \(from land size at 2.5 × 2 m\)/)).toBeInTheDocument();
+    fireEvent.click(within(form).getByRole('button', { name: 'Use 1,310 kg as expected yield' }));
+    fireEvent.submit(form);
+    await waitFor(() => expect(axiosInstance.post).toHaveBeenCalledWith('/api/farmdata/create',
+      expect.objectContaining({ row_spacing_m: '2.5', tree_spacing_m: '2', expected_yield: '1310' })));
+  });
+
   it('deletes a record after confirmation', async () => {
     renderTab('data');
     await screen.findByText('Coffee Arabica');

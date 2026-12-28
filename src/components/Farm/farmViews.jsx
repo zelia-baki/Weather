@@ -6,9 +6,17 @@ import axiosInstance from '../../axiosInstance';
 import { SearchField, EmptyState, Pagination } from '../ui/nk';
 import MapViewAll from '../mapbox/MapViewAll';
 import UserStatsCertificate from '../Eudr/UserStatsCertificate';
+import { estimateCoffee } from '../../utils/coffeeYield';
 
 const fmtDate = (d) => { if (!d) return '—'; const t = Date.parse(d); return isNaN(t) ? String(d) : new Date(t).toISOString().slice(0, 10); };
 const shown = (v) => v != null && v !== '' && v !== 'unspecified' && Number(v) !== 0;
+
+/** Rendement annuel estimé (café Robusta / Arabica seulement). */
+const EstimatedYield = ({ record, cropName }) => {
+  const e = estimateCoffee(record, cropName);
+  if (!e) return <span className="text-slate-400">—</span>;
+  return e.current.high === 0 ? 'No harvest yet' : `${e.current.low.toLocaleString('en-US')} – ${e.current.high.toLocaleString('en-US')}`;
+};
 
 /** Carte de toutes les fermes, à la hauteur de la colonne. */
 export const FarmsMapView = () => (
@@ -75,6 +83,7 @@ export const AllFarmDataView = ({ onOpenFarm }) => {
                 <th scope="col">Planted</th>
                 <th scope="col">Harvest</th>
                 <th scope="col" className="text-right">Land (ha)</th>
+                <th scope="col" className="text-right" title="Coffee only: green coffee for this year, from trees, spacing and age">Est. kg/year</th>
                 <th scope="col" className="text-right">Expected</th>
                 <th scope="col" className="text-right">Actual</th>
                 <th scope="col">Destination</th>
@@ -92,6 +101,7 @@ export const AllFarmDataView = ({ onOpenFarm }) => {
                   <td><span className="inline-flex items-center gap-1"><Calendar aria-hidden="true" size={12} className="text-slate-400"/>{fmtDate(d.planting_date)}</span></td>
                   <td>{d.harvest_date ? fmtDate(d.harvest_date) : <span className="text-slate-400">—</span>}</td>
                   <td className="text-right tabular-nums">{shown(d.tilled_land_size) ? d.tilled_land_size : <span className="text-slate-400">—</span>}</td>
+                  <td className="text-right tabular-nums"><EstimatedYield record={d} cropName={cropName(d.crop_id)} /></td>
                   <td className="text-right tabular-nums">{shown(d.expected_yield) ? d.expected_yield : <span className="text-slate-400">—</span>}</td>
                   <td className="text-right tabular-nums">{shown(d.actual_yield) ? d.actual_yield : <span className="text-slate-400">—</span>}</td>
                   <td>{shown(d.destination_country) ? d.destination_country : <span className="text-slate-400">—</span>}</td>

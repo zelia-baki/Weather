@@ -26,6 +26,7 @@ import CropPredictionPanel from "./panels/CropPredictionPanel";
 import SoilCarbonPanel from "./panels/SoilCarbonPanel";
 import TreeCO2Panel from "./panels/TreeCO2Panel";
 import ForestAreaChangePanel from "./panels/ForestAreaChangePanel";
+import ForestTreeCountPanel from "./panels/ForestTreeCountPanel";
 import IndexPicker from "./panels/IndexPicker";
 import WeeklyTrendPanel from "./panels/WeeklyTrendPanel";
 import useActiveIndex from "./utils/useActiveIndex";
@@ -461,7 +462,10 @@ export default function SentinelDashboard({ entityType = 'farm', mode = 'account
           />
         )}
         {type === 'forest' && !isGuest && (
-          <ForestAreaChangePanel entityId={entityId} />
+          <>
+            <ForestTreeCountPanel entityId={entityId} />
+            <ForestAreaChangePanel entityId={entityId} />
+          </>
         )}
         {type === 'forest' && !isGuest && (
           <TreeCO2Panel entityId={entityId} entityType={type} />

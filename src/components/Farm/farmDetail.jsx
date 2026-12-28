@@ -8,6 +8,8 @@ import {
   Phone, MapPin, Users, Calendar, ExternalLink, Plus, Pencil, Trash2, Check,
 } from 'lucide-react';
 import axiosInstance from '../../axiosInstance';
+import { CoffeeYieldCard } from './CoffeeYieldCard';
+import { COFFEE, SPACING_MAX, SPACING_MIN, coffeeType, isCoffee, spacingValid } from '../../utils/coffeeYield';
 
 export const FARM_TABS = [
   { key: 'overview', label: 'Overview', Icon: IdCard },
@@ -64,6 +66,7 @@ const OverviewTab = ({ farm, groupName, districtName }) => (
 // Champs d'un enregistrement « farm data » (même modèle que l'ancienne page Farm Data)
 const EMPTY_DATA = {
   crop_id: '', planting_date: '', harvest_date: '', tilled_land_size: '', number_of_tree: '',
+  row_spacing_m: '', tree_spacing_m: '',
   land_type: '', season: '', expected_yield: '', actual_yield: '', destination_country: '',
   quality: '', quantity: '', channel_partner: '', customer_name: '', hs_code: '',
 };
@@ -80,10 +83,14 @@ const DataForm = ({ initial, crops, countries, onCancel, onSave }) => {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+  const cropName = crops.find((c) => c.id === Number(form.crop_id))?.name || '';
+  const coffee = isCoffee(cropName);
+  const advised = COFFEE[coffeeType(cropName)]?.spacing;
   const submit = async (e) => {
     e.preventDefault();
     if (!form.crop_id) { setError('Choose the crop.'); return; }
     if (form.planting_date && form.harvest_date && form.harvest_date < form.planting_date) { setError('The harvest date is before the planting date.'); return; }
+    if (coffee && !(spacingValid(form.row_spacing_m) && spacingValid(form.tree_spacing_m))) { setError(`Spacing must be between ${SPACING_MIN} and ${SPACING_MAX} metres.`); return; }
     setSaving(true); setError('');
     const ok = await onSave(form);
     setSaving(false);
@@ -102,6 +109,15 @@ const DataForm = ({ initial, crops, countries, onCancel, onSave }) => {
         <F label="Harvest date"><input type="date" value={form.harvest_date} onChange={set('harvest_date')} className={inputCls} /></F>
         <F label="Land size (ha)"><input type="number" min="0" step="any" value={form.tilled_land_size} onChange={set('tilled_land_size')} className={inputCls} /></F>
         <F label="Number of trees"><input type="number" min="0" step="1" value={form.number_of_tree} onChange={set('number_of_tree')} className={inputCls} /></F>
+        {coffee && (
+          <>
+            <F label="Between rows (m)"><input type="number" min={SPACING_MIN} max={SPACING_MAX} step="any" value={form.row_spacing_m} onChange={set('row_spacing_m')} placeholder={advised ? `Advised: ${advised}` : ''} className={inputCls} /></F>
+            <F label="Between trees (m)"><input type="number" min={SPACING_MIN} max={SPACING_MAX} step="any" value={form.tree_spacing_m} onChange={set('tree_spacing_m')} placeholder={advised ? `Advised: ${advised}` : ''} className={inputCls} /></F>
+            <div className="col-span-2">
+              <CoffeeYieldCard record={form} cropName={cropName} onUse={(kg) => setForm({ ...form, expected_yield: String(kg) })} />
+            </div>
+          </>
+        )}
         <F label="Expected yield"><input type="number" min="0" step="any" value={form.expected_yield} onChange={set('expected_yield')} className={inputCls} /></F>
         <F label="Actual yield"><input type="number" min="0" step="any" value={form.actual_yield} onChange={set('actual_yield')} className={inputCls} /></F>
         <F label="Season"><input type="number" min="1" step="1" value={form.season} onChange={set('season')} placeholder="1" className={inputCls} /></F>
@@ -213,10 +229,12 @@ const DataTab = ({ farm, crops, cropName }) => {
                 {d.harvest_date && <span>Harvest {fmtDate(d.harvest_date)}</span>}
                 {Number(d.tilled_land_size) > 0 && <span>{d.tilled_land_size} ha</span>}
                 {Number(d.number_of_tree) > 0 && <span>{d.number_of_tree} trees</span>}
+                {Number(d.row_spacing_m) > 0 && Number(d.tree_spacing_m) > 0 && <span>Spacing {d.row_spacing_m} × {d.tree_spacing_m} m</span>}
                 {Number(d.expected_yield) > 0 && <span>Expected {d.expected_yield}</span>}
                 {Number(d.actual_yield) > 0 && <span>Actual {d.actual_yield}</span>}
                 {d.destination_country && <span>→ {d.destination_country}</span>}
               </p>
+              <div className="mt-2 empty:hidden"><CoffeeYieldCard record={d} cropName={cropName(d.crop_id)} /></div>
             </li>
           ))}
         </ul>
