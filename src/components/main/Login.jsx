@@ -15,6 +15,9 @@ const getErrorMessage = (error) => {
   if (error.response.status === 401) {
     return 'Incorrect email or password.';
   }
+  if (error.response.status === 429) {
+    return error.response.data?.msg || 'Too many sign-in attempts. Please try again in 15 minutes.';
+  }
   return `Something went wrong on our side (error ${error.response.status}). Please try again in a moment.`;
 };
 

@@ -705,7 +705,8 @@ const AlertMessaging = () => {
     try {
       const res = await axiosInstance.post('/api/notifications/sms', { phone, message });
       return res.status === 200;
-    } catch {
+    } catch (err) {
+      if (err.response?.status === 429) throw err; // daily limit reached: stop the batch
       return false;
     }
   };
@@ -728,6 +729,7 @@ const AlertMessaging = () => {
     setSendStatus({ sending: true });
     let success = 0, total = 0;
 
+    try {
     for (const idx of selected) {
       const a = alerts[idx];
       if (!a) continue;
@@ -751,6 +753,16 @@ const AlertMessaging = () => {
           await new Promise(r => setTimeout(r, 1000));
         }
       }
+    }
+    } catch (err) {
+      setSendStatus(null);
+      Swal.fire({
+        icon: 'warning',
+        title: 'Sending stopped',
+        text: `${success} SMS sent. ${err.response?.data?.error || 'The daily limit is reached.'}`,
+        confirmButtonColor: '#059669',
+      });
+      return;
     }
 
     setSendStatus({ done: true, success, total });
