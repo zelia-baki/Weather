@@ -8,7 +8,9 @@ import {
   Phone, MapPin, Users, Calendar, ExternalLink, Plus, Pencil, Trash2, Check,
 } from 'lucide-react';
 import axiosInstance from '../../axiosInstance';
+import { area as turfArea } from '@turf/turf';
 import { CoffeeYieldCard } from './CoffeeYieldCard';
+import { MissingInfo, filled } from './MissingInfo';
 import { COFFEE, SPACING_MAX, SPACING_MIN, coffeeType, isCoffee, spacingValid } from '../../utils/coffeeYield';
 
 export const FARM_TABS = [
@@ -158,7 +160,9 @@ const DataTab = ({ farm, crops, cropName }) => {
   const [rows, setRows] = useState(null);
   const [error, setError] = useState('');
   const [editing, setEditing] = useState(null);      // 'new' | id | null
+  const [prefill, setPrefill] = useState({});         // valeurs proposées à l'ouverture du formulaire
   const [countries, setCountries] = useState([]);
+  const [gpsArea, setGpsArea] = useState(null);       // ha, depuis le contour ; null si aucun
   const load = useCallback(async () => {
     try {
       const r = await axiosInstance.get('/api/farmdata/', { params: { farm_id: farm.id } });
@@ -168,6 +172,17 @@ const DataTab = ({ farm, crops, cropName }) => {
   }, [farm.id]);
   useEffect(() => { setRows(null); setEditing(null); load(); }, [load]);
   useEffect(() => { axiosInstance.get('/api/pays/').then((r) => setCountries(r.data?.pays || [])).catch(() => {}); }, []);
+
+  const needsSize = Boolean(rows?.some((d) => !filled(d.tilled_land_size) && !filled(d.number_of_tree)));
+  useEffect(() => {
+    if (!needsSize) return undefined;
+    let alive = true;
+    axiosInstance.get(`/api/farm/${encodeURIComponent(farm.id)}/export/polygon`)
+      .then((r) => { const ha = turfArea(r.data.geojson) / 10000; if (alive && ha > 0) setGpsArea(Number(ha.toFixed(2))); })
+      .catch(() => {});   // pas de contour : rien à proposer
+    return () => { alive = false; };
+  }, [needsSize, farm.id]);
+  const edit = (id, values = {}) => { setPrefill(values); setEditing(id); };
 
   const save = async (form) => {
     const payload = { ...form, farm_id: farm.id };
@@ -185,7 +200,7 @@ const DataTab = ({ farm, crops, cropName }) => {
     catch (e) { setError(e.response?.data?.msg || 'Could not delete this record.'); }
   };
   const toForm = (d) => ({
-    ...Object.fromEntries(Object.keys(EMPTY_DATA).map((k) => [k, d[k] ?? ''])),
+    ...Object.fromEntries(Object.keys(EMPTY_DATA).map((k) => [k, filled(d[k]) ? d[k] : ''])),
     id: d.id, planting_date: dateInput(d.planting_date), harvest_date: dateInput(d.harvest_date),
   });
 
@@ -210,7 +225,7 @@ const DataTab = ({ farm, crops, cropName }) => {
         <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white">
           {rows.map((d) => editing === d.id ? (
             <li key={d.id} className="p-2">
-              <DataForm initial={toForm(d)} crops={crops} countries={countries} onCancel={() => setEditing(null)} onSave={save} />
+              <DataForm initial={{ ...toForm(d), ...prefill }} crops={crops} countries={countries} onCancel={() => setEditing(null)} onSave={save} />
             </li>
           ) : (
             <li key={d.id} className="group px-4 py-3">
@@ -218,23 +233,24 @@ const DataTab = ({ farm, crops, cropName }) => {
                 <span className="font-semibold text-slate-900">{cropName(d.crop_id)}</span>
                 <span className="flex items-center gap-1">
                   {d.season != null && <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">Season {d.season}</span>}
-                  <button type="button" onClick={() => setEditing(d.id)} aria-label={`Edit the ${cropName(d.crop_id)} record`} title="Edit"
+                  <button type="button" onClick={() => edit(d.id)} aria-label={`Edit the ${cropName(d.crop_id)} record`} title="Edit"
                     className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900"><Pencil size={14}/></button>
                   <button type="button" onClick={() => remove(d)} aria-label={`Delete the ${cropName(d.crop_id)} record`} title="Delete"
                     className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-700"><Trash2 size={14}/></button>
                 </span>
               </div>
               <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
-                <span className="inline-flex items-center gap-1"><Calendar aria-hidden="true" size={12}/> Planted {fmtDate(d.planting_date)}</span>
+                {d.planting_date && <span className="inline-flex items-center gap-1"><Calendar aria-hidden="true" size={12}/> Planted {fmtDate(d.planting_date)}</span>}
                 {d.harvest_date && <span>Harvest {fmtDate(d.harvest_date)}</span>}
                 {Number(d.tilled_land_size) > 0 && <span>{d.tilled_land_size} ha</span>}
                 {Number(d.number_of_tree) > 0 && <span>{d.number_of_tree} trees</span>}
                 {Number(d.row_spacing_m) > 0 && Number(d.tree_spacing_m) > 0 && <span>Spacing {d.row_spacing_m} × {d.tree_spacing_m} m</span>}
                 {Number(d.expected_yield) > 0 && <span>Expected {d.expected_yield}</span>}
                 {Number(d.actual_yield) > 0 && <span>Actual {d.actual_yield}</span>}
-                {d.destination_country && <span>→ {d.destination_country}</span>}
+                {filled(d.destination_country) && <span>→ {d.destination_country}</span>}
               </p>
               <div className="mt-2 empty:hidden"><CoffeeYieldCard record={d} cropName={cropName(d.crop_id)} /></div>
+              {crops.length > 0 && <MissingInfo record={d} cropName={cropName(d.crop_id)} gpsArea={gpsArea} onComplete={(values) => edit(d.id, values)} />}
             </li>
           ))}
         </ul>

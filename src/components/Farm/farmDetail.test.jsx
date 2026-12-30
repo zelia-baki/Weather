@@ -120,6 +120,27 @@ describe('FarmProperties (farm detail on the right)', () => {
       expect.objectContaining({ row_spacing_m: '2.5', tree_spacing_m: '2', expected_yield: '1310' })));
   });
 
+  it('says what is missing instead of "unspecified", and offers the GPS area', async () => {
+    const base = axiosInstance.get.getMockImplementation();
+    const ring = [[32, 0], [32.001, 0], [32.001, 0.001], [32, 0.001], [32, 0]];
+    axiosInstance.get.mockImplementation((url) => (
+      url === '/api/farm/B0001/export/polygon' ? Promise.resolve({ data: { geojson: { type: 'Feature', properties: {}, geometry: { type: 'MultiPolygon', coordinates: [[ring]] } } } })
+      : url === '/api/farmdata/' ? Promise.resolve({ data: { farmdata_list: [{ id: 9, crop_id: 3, season: 1, planting_date: null, tilled_land_size: 0, number_of_tree: 0, land_type: 'unspecified', destination_country: 'unspecified' }] } })
+      : base(url)));
+    renderTab('data');
+    const box = await screen.findByRole('region', { name: 'Missing information for Coffee Arabica' });
+    expect(box).toHaveTextContent('The yield cannot be estimated');
+    expect(box).toHaveTextContent('Land size or number of trees.');
+    expect(box).toHaveTextContent('Planting date');
+    expect(box).toHaveTextContent('Destination country.');
+    expect(screen.queryByText(/unspecified/)).toBeNull();
+    fireEvent.click(await within(box).findByRole('button', { name: /Use the GPS boundary: 1\.2\d ha/ }));
+    const form = document.querySelector('form');
+    expect(within(form).getByLabelText('Land size (ha)').value).toMatch(/^1\.2\d$/);
+    expect(within(form).getByLabelText('Land type')).toHaveValue('');
+    expect(axiosInstance.put).not.toHaveBeenCalled(); // rien n'est enregistré sans validation
+  });
+
   it('deletes a record after confirmation', async () => {
     renderTab('data');
     await screen.findByText('Coffee Arabica');

@@ -172,7 +172,7 @@ const MapboxExample = ({ ownerType = null, showControls = true, height = "100%",
       const ownerId = event.target.getAttribute("data-owner-id");
       if (!window.confirm(`Are you sure you want to delete the polygon with owner ID: ${ownerId}?`)) return;
       try {
-        const response = await axiosInstance.delete(`/api/points/owner/${ownerId}`);
+        const response = await axiosInstance.delete(`/api/points/owner/${ownerId}`, { params: { owner_type } });
         if (response.status === 204) {
           document.querySelectorAll(".mapboxgl-popup").forEach(p => p.remove());
           const removed = dataRef.current.features.find(f => f.properties.owner_id === ownerId);

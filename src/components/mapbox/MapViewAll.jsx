@@ -335,7 +335,7 @@ const MapViewAll = ({ ownerType, height } = {}) => {
       });
       if (!result.isConfirmed) return;
       try {
-        await axiosInstance.delete(`/api/points/owner/${ownerId}`);
+        await axiosInstance.delete(`/api/points/owner/${ownerId}`, { params: { owner_type } });
         document.querySelectorAll(".mapboxgl-popup").forEach(p => p.remove());
         // retrait local immédiat (le cache serveur se reconstruit de son côté)
         const keep = f => f.properties.owner_id !== ownerId;
